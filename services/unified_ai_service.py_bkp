@@ -1,0 +1,371 @@
+import os
+from openai import OpenAI
+import requests
+from typing import Dict, Any, Optional, Literal
+import logging
+from datetime import datetime
+import time
+
+logger = logging.getLogger(__name__)
+
+AIProvider = Literal["openai", "claude"]
+
+class UnifiedAIService:
+    """Service for interacting with both OpenAI and Claude APIs"""
+
+    def __init__(self, provider: AIProvider = "openai"):
+        self.provider = provider
+        
+        if provider == "openai":
+            api_key = os.getenv("OPENAI_API_KEY")
+            if not api_key:
+                raise ValueError("OPENAI_API_KEY not found in environment variables")
+            self.client = OpenAI(api_key=api_key)
+            self.default_model = "gpt-3.5-turbo"
+            logger.info(f"OpenAI client initialized with model: {self.default_model}")
+            
+        elif provider == "claude":
+            api_key = os.getenv("CLAUDE_API_KEY")
+            if not api_key:
+                raise ValueError("CLAUDE_API_KEY not found in environment variables")
+            self.api_key = api_key
+            self.default_model = "claude-sonnet-4-20250514"
+            self.base_url = "https://api.anthropic.com/v1/messages"
+            logger.info(f"Claude client initialized with model: {self.default_model}")
+            
+        else:
+            raise ValueError(f"Unsupported provider: {provider}")
+
+    def test_connection(self) -> bool:
+        try:
+            if self.provider == "openai":
+                response = self.client.chat.completions.create(
+                    model=self.default_model,
+                    messages=[{"role": "user", "content": "Hello"}],
+                    max_tokens=5,
+                )
+                logger.info("OpenAI API connection test successful")
+                return True
+                
+            elif self.provider == "claude":
+                response = self._call_claude_api([{"role": "user", "content": "Hello"}], max_tokens=5)
+                if response.get("success"):
+                    logger.info("Claude API connection test successful")
+                    return True
+                else:
+                    logger.error(f"Claude API connection test failed: {response.get('error')}")
+                    return False
+                    
+        except Exception as e:
+            logger.error(f"{self.provider.upper()} API connection test failed: {e}")
+            return False
+
+    def _call_claude_api(self, messages: list, max_tokens: int = 1000, temperature: float = 0.7, system_prompt: str = None) -> Dict[str, Any]:
+        """Helper method to call Claude API"""
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": self.api_key,
+            "anthropic-version": "2023-06-01"
+        }
+        
+        data = {
+            "model": self.default_model,
+            "max_tokens": max_tokens,
+            "messages": messages
+        }
+        
+        if system_prompt:
+            data["system"] = system_prompt
+            
+        if temperature != 1.0:  # Claude default is 1.0
+            data["temperature"] = temperature
+        
+        try:
+            response = requests.post(self.base_url, headers=headers, json=data)
+            response.raise_for_status()
+            
+            result = response.json()
+            return {
+                "success": True,
+                "content": result["content"][0]["text"],
+                "usage": result.get("usage", {}),
+                "model": result.get("model", self.default_model)
+            }
+            
+        except requests.exceptions.HTTPError as e:
+            error_msg = str(e)
+            if response.status_code == 429:
+                error_msg = "Rate limit exceeded"
+            elif response.status_code == 401:
+                error_msg = "Invalid API key"
+            elif response.status_code == 400:
+                try:
+                    error_detail = response.json().get("error", {}).get("message", "Bad request")
+                    error_msg = f"Bad request: {error_detail}"
+                except:
+                    error_msg = "Bad request"
+            
+            return {"success": False, "error": error_msg}
+            
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def analyze_financial_data(
+        self,
+        data_summary: Dict[str, Any],
+        analysis_type: str,
+        custom_prompt: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        start_time = time.time()
+        try:
+            logger.info(f"Attempting {self.provider.upper()} API call for {analysis_type}")
+
+            prompt = custom_prompt or self._build_analysis_prompt(data_summary, analysis_type)
+            max_prompt_length = 2000
+            if len(prompt) > max_prompt_length:
+                prompt = prompt[:max_prompt_length] + "...\n\nPlease provide analysis based on the above data."
+                logger.warning("Prompt truncated due to length")
+
+            system_message = "You are a financial data analyst expert. Provide concise, actionable insights based on the data provided."
+            
+            if self.provider == "openai":
+                response = self.client.chat.completions.create(
+                    model=self.default_model,
+                    messages=[
+                        {"role": "system", "content": system_message},
+                        {"role": "user", "content": prompt},
+                    ],
+                    temperature=0.7,
+                    max_tokens=1000,
+                )
+                
+                processing_time = time.time() - start_time
+                tokens_used = response.usage.total_tokens
+                cost_estimate = self._estimate_openai_cost(tokens_used)
+                analysis_content = response.choices[0].message.content
+                
+            elif self.provider == "claude":
+                response = self._call_claude_api(
+                    messages=[{"role": "user", "content": prompt}],
+                    max_tokens=1000,
+                    temperature=0.7,
+                    system_prompt=system_message
+                )
+                
+                if not response.get("success"):
+                    processing_time = time.time() - start_time
+                    return {
+                        "success": False,
+                        "error": response.get("error", "Unknown Claude API error"),
+                        "processing_time": processing_time,
+                    }
+                
+                processing_time = time.time() - start_time
+                usage = response.get("usage", {})
+                tokens_used = usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
+                cost_estimate = self._estimate_claude_cost(usage.get("input_tokens", 0), usage.get("output_tokens", 0))
+                analysis_content = response["content"]
+
+            return {
+                "success": True,
+                "analysis": analysis_content,
+                "prompt_used": (prompt[:500] + "...") if len(prompt) > 500 else prompt,
+                "tokens_used": tokens_used,
+                "cost_estimate": cost_estimate,
+                "processing_time": processing_time,
+                "model": self.default_model,
+                "provider": self.provider,
+                "timestamp": datetime.utcnow().isoformat(),
+            }
+
+        except Exception as e:
+            logger.error(f"{self.provider.upper()} API error: {str(e)}")
+            error_str = str(e)
+            processing_time = time.time() - start_time
+            
+            # Handle common errors for both providers
+            if any(keyword in error_str.lower() for keyword in ["quota", "billing", "insufficient"]):
+                return {
+                    "success": False,
+                    "error": f"{self.provider.upper()} API quota exceeded. Please check your account billing.",
+                    "suggestion": f"Add payment method at https://{'platform.openai.com/account/billing' if self.provider == 'openai' else 'console.anthropic.com'}",
+                    "processing_time": processing_time,
+                }
+            elif "api_key" in error_str.lower() or "401" in error_str:
+                return {
+                    "success": False,
+                    "error": f"Invalid {self.provider.upper()} API key. Please check your .env file.",
+                    "processing_time": processing_time,
+                }
+            else:
+                return {
+                    "success": False,
+                    "error": error_str,
+                    "processing_time": processing_time,
+                }
+
+    def _build_analysis_prompt(self, data_summary: Dict[str, Any], analysis_type: str) -> str:
+        base_context = f"""
+        Financial Data Analysis Request
+
+        Dataset: {data_summary.get('total_records', 'N/A')} records, {len(data_summary.get('columns', []))} columns
+
+        Key Metrics:
+        - Numeric columns: {', '.join(data_summary.get('numeric_columns', [])[:5])}
+        - Categories: {', '.join(data_summary.get('categorical_columns', [])[:5])}
+        """
+
+        if data_summary.get("statistics"):
+            base_context += "\n\nSummary Statistics (first 3 columns):"
+            for i, (col, stats) in enumerate(data_summary["statistics"].items()):
+                if i >= 3:
+                    break
+                if isinstance(stats, dict):
+                    mean_val = stats.get('mean', 'N/A')
+                    std_val = stats.get('std', 'N/A')
+                    if mean_val != 'N/A':
+                        mean_val = f"{mean_val:.2f}"
+                    if std_val != 'N/A':
+                        std_val = f"{std_val:.2f}"
+                    base_context += f"\n- {col}: mean={mean_val}, std={std_val}"
+
+        prompts = {
+            "trend_analysis": f"""
+            {base_context}
+
+            Provide a concise trend analysis (max 300 words):
+            1. Key trends observed
+            2. Notable patterns
+            3. Top 3 actionable recommendations
+            """,
+            "financial_health": f"""
+            {base_context}
+
+            Assess financial health (max 300 words):
+            1. Overall assessment
+            2. Strengths and weaknesses
+            3. Top 3 improvement areas
+            """,
+            "comparative_analysis": f"""
+            {base_context}
+
+            Provide comparative insights (max 300 words):
+            1. Key comparisons
+            2. Performance indicators
+            3. Strategic recommendations
+            """,
+            "risk_assessment": f"""
+            {base_context}
+
+            Identify key risks (max 300 words):
+            1. Top 3 risk factors
+            2. Impact assessment
+            3. Mitigation strategies
+            """,
+            "forecast_analysis": f"""
+            {base_context}
+
+            Provide forecast insights (max 300 words):
+            1. Likely scenarios
+            2. Key assumptions
+            3. Planning recommendations
+            """,
+        }
+
+        return prompts.get(analysis_type, prompts["trend_analysis"])
+
+    def _estimate_openai_cost(self, tokens: int) -> float:
+        """Estimate cost for OpenAI GPT-3.5-turbo"""
+        input_cost_per_1k = 0.0005
+        output_cost_per_1k = 0.0015
+        return round(
+            (tokens * 0.7 * input_cost_per_1k / 1000) + (tokens * 0.3 * output_cost_per_1k / 1000), 4
+        )
+    
+    def _estimate_claude_cost(self, input_tokens: int, output_tokens: int) -> float:
+        """Estimate cost for Claude Sonnet 4"""
+        # Claude Sonnet 4 pricing (approximate)
+        input_cost_per_1k = 0.015  # $15 per million tokens
+        output_cost_per_1k = 0.075  # $75 per million tokens
+        return round(
+            (input_tokens * input_cost_per_1k / 1000) + (output_tokens * output_cost_per_1k / 1000), 4
+        )
+
+    def generate_summary(self, text: str, max_length: int = 200) -> str:
+        try:
+            system_message = f"Summarize in {max_length} characters or less. Be concise."
+            user_message = text[:1000]
+            
+            if self.provider == "openai":
+                response = self.client.chat.completions.create(
+                    model="gpt-3.5-turbo",
+                    messages=[
+                        {"role": "system", "content": system_message},
+                        {"role": "user", "content": user_message},
+                    ],
+                    temperature=0.5,
+                    max_tokens=100,
+                )
+                return response.choices[0].message.content
+                
+            elif self.provider == "claude":
+                response = self._call_claude_api(
+                    messages=[{"role": "user", "content": user_message}],
+                    max_tokens=100,
+                    temperature=0.5,
+                    system_prompt=system_message
+                )
+                
+                if response.get("success"):
+                    return response["content"]
+                else:
+                    logger.error(f"Claude summary generation error: {response.get('error')}")
+                    return "Summary generation failed."
+                    
+        except Exception as e:
+            logger.error(f"Summary generation error: {str(e)}")
+            return "Summary generation failed."
+
+    def switch_provider(self, new_provider: AIProvider):
+        """Switch between OpenAI and Claude"""
+        if new_provider == self.provider:
+            logger.info(f"Already using {new_provider}")
+            return
+            
+        logger.info(f"Switching from {self.provider} to {new_provider}")
+        self.__init__(new_provider)
+
+# Usage examples:
+if __name__ == "__main__":
+    # Initialize with OpenAI
+    ai_service = UnifiedAIService("openai")
+    
+    # Test connection
+    if ai_service.test_connection():
+        print("✓ OpenAI connection successful")
+    
+    # Switch to Claude
+    try:
+        ai_service.switch_provider("claude")
+        if ai_service.test_connection():
+            print("✓ Claude connection successful")
+    except ValueError as e:
+        print(f"Claude not available: {e}")
+    
+    # Example usage
+    sample_data = {
+        "total_records": 1000,
+        "columns": ["revenue", "profit", "costs"],
+        "numeric_columns": ["revenue", "profit", "costs"],
+        "categorical_columns": ["category"],
+        "statistics": {
+            "revenue": {"mean": 100000, "std": 15000},
+            "profit": {"mean": 20000, "std": 5000}
+        }
+    }
+    
+    result = ai_service.analyze_financial_data(sample_data, "trend_analysis")
+    print(f"Analysis result: {result['success']}")
+    if result["success"]:
+        print(f"Provider: {result['provider']}")
+        print(f"Cost estimate: ${result['cost_estimate']}")

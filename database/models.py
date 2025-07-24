@@ -1,0 +1,55 @@
+from sqlalchemy import Column, Integer, String, Text, DateTime, JSON, Float
+from sqlalchemy.ext.declarative import declarative_base
+from datetime import datetime
+
+Base = declarative_base()
+
+class FileUpload(Base):
+    """Model for tracking uploaded files"""
+    __tablename__ = 'file_uploads'
+    
+    id = Column(Integer, primary_key=True)
+    filename = Column(String(255), nullable=False)
+    file_type = Column(String(50), nullable=False)
+    file_size = Column(Integer)
+    upload_date = Column(DateTime, default=datetime.utcnow)
+    status = Column(String(50), default='uploaded')
+    error_message = Column(Text)
+    
+class AnalysisResult(Base):
+    """Model for storing analysis results"""
+    __tablename__ = 'analysis_results'
+    
+    id = Column(Integer, primary_key=True)
+    file_upload_id = Column(Integer, nullable=False)
+    analysis_type = Column(String(100), nullable=False)
+    prompt_used = Column(Text)
+    raw_response = Column(Text)
+    parsed_insights = Column(JSON)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    processing_time = Column(Float)
+    tokens_used = Column(Integer)
+    cost_estimate = Column(Float)
+    
+class ProcessedData(Base):
+    """Model for storing processed financial data"""
+    __tablename__ = 'processed_data'
+    
+    id = Column(Integer, primary_key=True)
+    file_upload_id = Column(Integer, nullable=False)
+    data_type = Column(String(100))
+    processed_data = Column(JSON)
+    summary_stats = Column(JSON)
+    data_quality_score = Column(Float)
+    processing_date = Column(DateTime, default=datetime.utcnow)
+    
+class UserSession(Base):
+    """Model for tracking user sessions"""
+    __tablename__ = 'user_sessions'
+    
+    id = Column(Integer, primary_key=True)
+    session_id = Column(String(255), unique=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_activity = Column(DateTime, default=datetime.utcnow)
+    total_analyses = Column(Integer, default=0)
+    total_files_processed = Column(Integer, default=0)
