@@ -1,5 +1,8 @@
 """Run with python tests/smoke_sprint4.py with the repository on PYTHONPATH in an isolated test environment."""
 import os,json,bcrypt
+from unittest.mock import patch
+# Do not reload real pilot accounts from .env in this isolated test process.
+patch("dotenv.load_dotenv", return_value=False).start()
 from streamlit.testing.v1 import AppTest
 os.environ.update(V1_REQUIRE_LOGIN="0", V1_MANAGED_USERS="0", DB_HOST="127.0.0.1", DB_PORT="1")
 os.environ.pop("V1_ACCOUNTS", None)

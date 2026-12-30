@@ -11,14 +11,14 @@ logger = logging.getLogger(__name__)
 class OpenAIService:
     """Service for interacting with OpenAI API"""
 
-    def __init__(self):
-        api_key = os.getenv("OPENAI_API_KEY")
+    def __init__(self, api_key=None, http_client=None):
+        api_key = api_key or os.getenv("OPENAI_API_KEY")
 
         if not api_key:
             raise ValueError("OPENAI_API_KEY not found in environment variables")
       
-        self.client = OpenAI(api_key=api_key)
-        self.default_model = "gpt-3.5-turbo"
+        self.client = OpenAI(api_key=api_key, http_client=http_client, timeout=45.0, max_retries=1)
+        self.default_model = os.getenv("OPENAI_MODEL") or "gpt-3.5-turbo"
 
         logger.info(f"OpenAI client initialized with model: {self.default_model}")
 
@@ -32,7 +32,7 @@ class OpenAIService:
             logger.info("OpenAI API connection test successful")
             return True
         except Exception as e:
-            logger.error(f"OpenAI API connection test failed: {e}")
+            logger.error("AI check failed: %s", type(e).__name__)
             return False
 
     def analyze_financial_data(
@@ -80,7 +80,7 @@ class OpenAIService:
             }
 
         except Exception as e:
-            logger.error(f"OpenAI API error: {str(e)}")
+            logger.error("AI request failed: %s", type(e).__name__)
             error_str = str(e)
             if "insufficient_quota" in error_str:
                 return {
@@ -98,7 +98,7 @@ class OpenAIService:
             else:
                 return {
                     "success": False,
-                    "error": error_str,
+                    "error": "Provider request failed. Check model configuration and connectivity.",
                     "processing_time": time.time() - start_time,
                 }
 
@@ -176,7 +176,7 @@ class OpenAIService:
     def generate_summary(self, text: str, max_length: int = 200) -> str:
         try:
             response = self.client.chat.completions.create(
-                model="gpt-3.5-turbo",
+                model=self.default_model,
                 messages=[
                     {
                         "role": "system",

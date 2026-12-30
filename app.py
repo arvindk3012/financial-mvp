@@ -296,13 +296,16 @@ elif selected == "📤 Upload & Analyze":
             help="Upload CSV, Excel, or PDF files containing financial data"
         )
         
-        if uploaded_file is not None:
+        if uploaded_file is not None and (
+            uploaded_file.name.lower().endswith('.pdf') or
+            uploaded_file.file_id != st.session_state.get('loaded_upload_id')
+        ):
             # Store file info
             file_id = str(uuid.uuid4())
             upload_time = datetime.now()
             
             # Process based on file type
-            if uploaded_file.name.endswith('.pdf'):
+            if uploaded_file.name.lower().endswith('.pdf'):
                 # PDF Processing
                 st.info("📄 PDF file detected - extracting data...")
                 
@@ -365,6 +368,7 @@ elif selected == "📤 Upload & Analyze":
                         if results.get('success', False):
                             st.success(f"✅ Successfully analyzed {uploaded_file.name}")
                             
+                            st.session_state.loaded_upload_id = uploaded_file.file_id
                             st.session_state.uploaded_data = results.pop('full_data')
                             st.session_state.pl_filename = uploaded_file.name
                             st.session_state.current_analysis = None
@@ -447,6 +451,10 @@ elif selected == "📤 Upload & Analyze":
             # Custom prompt input
             st.markdown("### Ask Questions About Your Financial Data")
             
+            selected_suggestion = "Type your own question..."
+            if 'repeat_question' in st.session_state:
+                st.session_state.custom_prompt = st.session_state.pop('repeat_question')
+                st.session_state.suggestion_select = selected_suggestion
             # Suggested questions based on statement type
             if 'analysis_results' in st.session_state.current_file_data:
                 statement_type = st.session_state.current_file_data['analysis_results'].get('statement_type', 'unknown')
@@ -527,6 +535,7 @@ elif selected == "📤 Upload & Analyze":
                             "detailed_analysis": detailed_analysis
                         }
                         
+                        visualizations = []
                         # ACTUAL AI CALL HERE
                         try:
                             # Check if analysis service is available
@@ -589,7 +598,8 @@ elif selected == "📤 Upload & Analyze":
                                             # Revenue/Expense trend
                                             if 'time_periods' in analysis_results and len(analysis_results['time_periods']) > 1:
                                                 fig = go.Figure()
-                                                # Add traces for key metrics
+                                                for field in data_df.select_dtypes(include="number").columns[:4]:
+                                                    fig.add_scatter(x=list(range(1,len(data_df)+1)), y=data_df[field], name=str(field))
                                                 fig.update_layout(title="Financial Trends")
                                                 visualizations.append(fig)
                                 else:
@@ -657,7 +667,7 @@ elif selected == "📤 Upload & Analyze":
                         # Show visualizations if any
                         if msg.get("visualizations"):
                             for viz in msg["visualizations"]:
-                                st.plotly_chart(viz, use_container_width=True)
+                                st.plotly_chart(viz, use_container_width=True, key=f"reply-{msg['timestamp'].isoformat()}")
             
             # Clear chat button
             if st.button("🗑️ Clear Chat History"):
@@ -687,8 +697,8 @@ elif selected == "📤 Upload & Analyze":
             # Report options
             col1, col2 = st.columns(2)
             with col1:
-                include_insights = st.checkbox("Include AI Insights", value=True)
-                include_charts = st.checkbox("Include Visualizations", value=True)
+                include_insights = st.checkbox("Include analysis insights", value=True)
+                include_charts = st.checkbox("Include interactive charts in HTML", value=True)
                 include_raw_data = st.checkbox("Include Raw Data", value=False)
             
             with col2:
@@ -697,10 +707,11 @@ elif selected == "📤 Upload & Analyze":
                     ["PDF", "Excel", "HTML", "PowerPoint"]
                 )
                 
-                # Time period selection if applicable
+                selected_periods = []
                 if 'analysis_results' in st.session_state.current_file_data:
                     time_periods = st.session_state.current_file_data['analysis_results'].get('time_periods', [])
                     if time_periods:
+                        time_periods = list(dict.fromkeys(time_periods))
                         selected_periods = st.multiselect(
                             "Select Time Periods",
                             time_periods,
@@ -735,6 +746,12 @@ elif selected == "📤 Upload & Analyze":
             # Generate report button
             if st.button("📄 Generate Report", type="primary"):
                 with st.spinner(f"Generating {report_type}..."):
+                    from services.report_selection import selected_report
+                    try:
+                        report_frame, report_analysis = selected_report(st.session_state.current_file_data, selected_periods)
+                    except ValueError as exc:
+                        st.warning(str(exc))
+                        st.stop()
                     # Prepare report data
                     report_data = {
                         "report_id": str(uuid.uuid4()),
@@ -746,7 +763,7 @@ elif selected == "📤 Upload & Analyze":
                             "file_id": st.session_state.current_file_data['file_id'],
                             "upload_time": st.session_state.current_file_data['upload_time']
                         },
-                        "analysis_results": st.session_state.current_file_data.get('analysis_results', {}),
+                        "analysis_results": report_analysis,
                         "options": {
                             "include_insights": include_insights,
                             "include_charts": include_charts,
@@ -764,9 +781,11 @@ elif selected == "📤 Upload & Analyze":
                         if 'export_service' in globals() and export_service:
                             # Prepare data for export
                             export_data = {
-                                'summary': report_data['analysis_results'].get('summary', {}),
-                                'insights': report_data['analysis_results'].get('insights', []),
-                                'dataframe': st.session_state.current_file_data.get('data'),
+                                'summary': {'report': report_type, 'records': len(report_frame),
+                                            **report_data['analysis_results'].get('summary', {})},
+                                'insights': (report_data['analysis_results'].get('insights', []) if include_insights else [])
+                                            + ([additional_notes] if additional_notes else []),
+                                'dataframe': report_frame if include_raw_data else None,
                                 'metadata': {
                                     'filename': report_data['file_info']['filename'],
                                     'generated_on': report_data['generated_on'].strftime('%Y-%m-%d %H:%M:%S'),
@@ -774,16 +793,25 @@ elif selected == "📤 Upload & Analyze":
                                 }
                             }
                             
+                            if not st.session_state.get('export_metadata', True):
+                                export_data.pop('metadata', None)
+                            if report_type == "Custom Report":
+                                export_data['summary']['requested_sections'] = ', '.join(sections)
                             # Add analysis results if available
-                            if 'analysis' in report_data['analysis_results']:
+                            if include_insights and 'analysis' in report_data['analysis_results']:
                                 export_data['analysis'] = report_data['analysis_results']['analysis']
                             
+                            if include_charts and report_format == "HTML":
+                                frame = report_frame
+                                numeric = frame.select_dtypes(include="number")
+                                if not numeric.empty:
+                                    export_data["visualizations"] = [{"figure": px.line(numeric.iloc[:, :4])}]
                             # Map report format to export format
                             format_map = {
                                 'PDF': 'pdf',
                                 'Excel': 'excel',
                                 'HTML': 'html',
-                                'PowerPoint': 'pdf'  # Fallback to PDF for now
+                                'PowerPoint': 'pptx'
                             }
                             
                             export_format = format_map.get(report_format, 'pdf')
@@ -798,6 +826,7 @@ elif selected == "📤 Upload & Analyze":
                             
                             # File extensions
                             extensions = {
+                                'pptx': 'pptx',
                                 'pdf': 'pdf',
                                 'excel': 'xlsx',
                                 'html': 'html'
@@ -805,6 +834,7 @@ elif selected == "📤 Upload & Analyze":
                             
                             # MIME types
                             mime_types = {
+                                'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
                                 'pdf': 'application/pdf',
                                 'excel': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                                 'html': 'text/html'
@@ -892,6 +922,7 @@ elif selected == "📤 Upload & Analyze":
     with tab4:
         st.subheader("📚 Analysis History")
         
+        file_filter = "All Files"
         # Filter options
         col1, col2, col3 = st.columns(3)
         with col1:
@@ -913,13 +944,26 @@ elif selected == "📤 Upload & Analyze":
                 ["Newest First", "Oldest First", "File Name"]
             )
         
+        def filtered(records, date_field):
+            now = datetime.now()
+            today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+            from datetime import timedelta
+            since = {"Today":today, "This Week":today-timedelta(days=today.weekday()),
+                     "This Month":today.replace(day=1)}.get(filter_type, datetime.min)
+            def stamp(row):
+                x = row[date_field]
+                return datetime.fromisoformat(x) if isinstance(x,str) else x
+            keep = [r for r in records if stamp(r) >= since and file_filter in ("All Files", r["filename"])]
+            return sorted(keep, key=(lambda r:r["filename"]) if sort_by=="File Name" else stamp,
+                          reverse=sort_by=="Newest First")
+
         # Display uploaded files history
         st.markdown("### 📁 Uploaded Files")
         
         if st.session_state.uploaded_files_record:
             # Create a dataframe for display
             files_data = []
-            for file in st.session_state.uploaded_files_record:
+            for file in filtered(st.session_state.uploaded_files_record, 'upload_time'):
                 files_data.append({
                     "File Name": file['filename'],
                     "Type": file['file_type'].upper(),
@@ -938,7 +982,7 @@ elif selected == "📤 Upload & Analyze":
         st.markdown("### 🔍 Analysis History")
         
         if st.session_state.analysis_history_list:
-            for analysis in reversed(st.session_state.analysis_history_list):
+            for analysis in filtered(st.session_state.analysis_history_list, 'timestamp'):
                 with st.expander(f"{analysis['filename']} - {analysis['timestamp'].strftime('%Y-%m-%d %H:%M')}"):
                     st.write(f"**Question:** {analysis['prompt']}")
                     st.write(f"**Response:** {analysis['response']}")
@@ -952,7 +996,8 @@ elif selected == "📤 Upload & Analyze":
                     
                     # Re-analyze button
                     if st.button(f"🔄 Re-analyze", key=f"reanalyze_{analysis['id']}"):
-                        st.session_state.nav_to = "💬 AI Chat Analysis"
+                        st.session_state.repeat_question = analysis['prompt']
+                        st.session_state.nav_to = "📤 Upload & Analyze"
                         st.rerun()
         else:
             st.info("No analysis history yet")
@@ -990,7 +1035,7 @@ elif selected == "💰 Profit & Loss Analysis":
     if st.session_state.uploaded_data is None:
         st.warning("Please upload data first")
         if st.button("Go to Upload"):
-            st.session_state.selected_page = "📤 Upload & Analyze"
+            st.session_state.nav_to = "📤 Upload & Analyze"
             st.rerun()
     else:
         df = st.session_state.uploaded_data.copy()
@@ -1143,8 +1188,7 @@ elif selected == "💰 Profit & Loss Analysis":
                                 
                             except Exception as e:
                                 st.error(f"Analysis failed: {str(e)}")
-                                import traceback
-                                st.text(traceback.format_exc())
+                                # Do not expose server tracebacks.
 
 elif selected == "📧 Email Reports":
     st.header("Email Report Configuration")
@@ -1280,6 +1324,9 @@ elif selected == "📄 PDF Processing":
                 results = pdf_processor.process_pdf(pdf_file, pdf_file.name)
                 
                 # Display results
+                if not results.get("success"):
+                    st.warning("No structured financial data found in this PDF.")
+                    st.stop()
                 st.success(f"PDF processed using {results.get('extraction_method', 'N/A')} method")
                 
                 # Metadata
@@ -1355,6 +1402,7 @@ elif selected == "📊 Export Data":
             export_format = st.selectbox(
                 "Export format",
                 options=['excel', 'csv', 'pdf', 'json', 'html'],
+                index=['excel','csv','pdf','json','html'].index(st.session_state.get('preferred_export','excel')),
                 format_func=lambda x: x.upper()
             )
         
@@ -1371,7 +1419,7 @@ elif selected == "📊 Export Data":
                     elif export_source == "Both":
                         export_data = {
                             'raw_data': st.session_state.uploaded_data,
-                            'analysis': st.session_state.current_analysis
+                            **st.session_state.current_analysis
                         }
                     
                     if export_data is not None and export_service:
@@ -1416,8 +1464,6 @@ elif selected == "📊 Export Data":
                         
                 except Exception as e:
                     st.error(f"Export failed: {str(e)}")
-                    import traceback
-                    st.text(traceback.format_exc())
 
 elif selected == "📈 Analysis History":
     st.header("Analysis History")
@@ -1547,7 +1593,9 @@ elif selected == "⚙️ Settings":
         )
         
         if st.button("Save General Settings", key="save_general"):
-            st.success("Settings saved! (Note: In production, this would persist)")
+            st.session_state.export_metadata = include_metadata
+            st.session_state.preferred_export = default_export_format
+            st.success("Export format and metadata preferences saved for this session. Other fields are previews.")
     
     with tabs[1]:  # Email Configuration
         st.subheader("Email Configuration")
@@ -1577,7 +1625,7 @@ elif selected == "⚙️ Settings":
         smtp_port = st.number_input(
             "SMTP Port",
             value=int(os.getenv('SMTP_PORT', '587')),
-            help="Usually 587 for TLS or 465 for SSL",
+            help="Use a STARTTLS port, typically 587.",
             key="smtp_port"
         )
         
@@ -1606,7 +1654,14 @@ elif selected == "⚙️ Settings":
         st.info("💡 For Gmail: Use an App Password instead of your regular password. Generate one at: https://myaccount.google.com/apppasswords")
         
         if st.button("Test Email Configuration", key="test_email"):
-            if email_service and email_service.test_connection():
+            probe = EmailService()
+            if smtp_password:
+                probe.smtp_username, probe.smtp_password = smtp_username, smtp_password
+            elif (smtp_server, smtp_port, smtp_username) != (probe.smtp_server, probe.smtp_port, probe.smtp_username):
+                st.warning("Enter credentials for the changed SMTP endpoint.")
+                st.stop()
+            probe.smtp_server, probe.smtp_port = smtp_server, smtp_port
+            if probe.test_connection():
                 st.success("Email configuration is working!")
             else:
                 st.error("Email configuration test failed. Please check your settings.")
@@ -1634,19 +1689,24 @@ elif selected == "⚙️ Settings":
         
         openai_model = st.selectbox(
             "Preferred Model",
-            options=["gpt-3.5-turbo", "gpt-4", "gpt-4-turbo-preview"],
+            options=list(dict.fromkeys([os.getenv('OPENAI_MODEL') or 'gpt-3.5-turbo','gpt-3.5-turbo','gpt-4','gpt-4-turbo-preview'])),
             help="Choose the AI model to use (affects cost and quality)",
             key="openai_model"
         )
         
         st.info("Get your API key from: https://platform.openai.com/api-keys")
         
+        st.caption("Tests use the entered key or the server configuration. Changes are not saved.")
         # Test API
         if st.button("Test OpenAI Connection", key="test_openai"):
             if analysis_service:
                 try:
-                    # Simple test
-                    st.success("OpenAI API connection successful!")
+                    client = OpenAIService(api_key=openai_key or None)
+                    client.default_model = openai_model
+                    if client.test_connection():
+                        st.success("OpenAI API connection successful!")
+                    else:
+                        st.error("Provider check failed. Check model, credentials and connectivity.")
                 except Exception as e:
                     st.error(f"Connection failed: {str(e)}")
     
@@ -1678,9 +1738,9 @@ elif selected == "⚙️ Settings":
         with col1:
             if st.button("Test Connection", key="test_db"):
                 try:
-                    session = db_connection.get_session()
-                    session.execute("SELECT 1")
-                    session.close()
+                    from sqlalchemy import text
+                    with db_connection.get_session() as session:
+                        session.execute(text("SELECT 1"))
                     st.success("Database connection successful!")
                 except Exception as e:
                     st.error(f"Connection failed: {str(e)}")

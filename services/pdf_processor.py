@@ -50,8 +50,9 @@ class PDFProcessor:
                     else:
                         extracted = self._extract_with_regex(file_content)
                     
-                    if extracted and (extracted.get('tables') or extracted.get('data')):
+                    if extracted and (extracted.get('tables') or extracted.get('data') is not None):
                         results.update(extracted)
+                        results["extracted_text"] = extracted.get("text", "")
                         results["extraction_method"] = method
                         results["success"] = True
                         break
@@ -63,6 +64,8 @@ class PDFProcessor:
             # Post-process extracted data
             if results["success"]:
                 results["financial_data"] = self._identify_financial_data(results)
+                if not results["tables"] and isinstance(results.get("data"), pd.DataFrame):
+                    results["financial_data"] = results["data"]
                 results["summary"] = self._create_summary(results)
             
             return results
@@ -203,7 +206,7 @@ class PDFProcessor:
             all_text = ""
             
             for page in reader.pages:
-                all_text += page.extract_text() + "\n"
+                all_text += (page.extract_text() or "") + "\n"
             
             # Define regex patterns for financial data
             patterns = {

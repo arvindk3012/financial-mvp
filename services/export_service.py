@@ -1,3 +1,5 @@
+import re
+from html import escape
 import pandas as pd
 import io
 import json
@@ -50,6 +52,14 @@ class ExportService:
             if filters and isinstance(data, pd.DataFrame):
                 data = self._apply_filters(data, filters)
             
+            if isinstance(data, dict) and format in ('html','pdf'):
+                tables = dict(data.get('by_factors', {}))
+                for name in ('raw_data', 'dataframe'):
+                    if isinstance(data.get(name), pd.DataFrame):
+                        tables['Source rows'] = data[name]
+                data = dict(data, by_factors=tables)
+            if format == 'pptx':
+                return self._slides(data)
             # Export based on format
             if format == 'excel':
                 return self._export_to_excel(data, filename)
@@ -92,6 +102,35 @@ class ExportService:
         
         return filtered_df
     
+    def _slides(self, data):
+        from pptx import Presentation
+        from pptx.util import Pt
+        from textwrap import wrap
+        deck = Presentation()
+        def page(title, lines):
+            slide = deck.slides.add_slide(deck.slide_layouts[1])
+            slide.shapes.title.text = title
+            body = slide.placeholders[1].text_frame
+            body.text = "\n".join(lines)
+            for paragraph in body.paragraphs:
+                paragraph.font.size = Pt(18)
+
+        summary = data.get("summary", {})
+        lines = [f"{k}: {v}" for k,v in summary.items() if k != "report"]
+        for item in data.get("insights", []):
+            lines.extend(wrap(str(item), 60))
+        for i in range(0, max(1, len(lines)), 9):
+            page(summary.get("report", "Financial report"), lines[i:i+9])
+        frame = data.get("dataframe")
+        if isinstance(frame, pd.DataFrame):
+            lines = [line for row in frame.itertuples(index=False, name=None)
+                     for line in wrap(" | ".join(f"{k}: {v}" for k,v in zip(frame.columns,row)), 60)]
+            for i in range(0, len(lines), 9):
+                page("Source data", lines[i:i+9])
+        out = io.BytesIO()
+        deck.save(out)
+        return out.getvalue()
+
     def _export_to_excel(self, data: Union[pd.DataFrame, Dict[str, Any]], filename: str) -> bytes:
         """Export to Excel with formatting"""
         buffer = io.BytesIO()
@@ -159,6 +198,11 @@ class ExportService:
                 if sheets_added == 0:
                     default_df = pd.DataFrame({'Info': ['No data available for export']})
                     default_df.to_excel(writer, sheet_name='Info', index=False)
+            for sheet in writer.sheets.values():
+                for row in sheet:
+                    for cell in row:
+                        if cell.data_type == 'f':
+                            cell.data_type = 's'
         
         buffer.seek(0)
         return buffer.getvalue()
@@ -218,14 +262,13 @@ class ExportService:
                 data['dataframe'].to_csv(buffer, index=False)
             elif 'raw_data' in data and isinstance(data['raw_data'], pd.DataFrame):
                 data['raw_data'].to_csv(buffer, index=False)
-            elif 'by_factors' in data:
-                # Export the first factor analysis if available
+            if data.get('by_factors'):
+                # Append each breakdown after the raw rows.
                 for factor, factor_data in data['by_factors'].items():
                     if isinstance(factor_data, pd.DataFrame):
-                        buffer.write(f"# Analysis by {factor}\n")
+                        csv.writer(buffer).writerow([f'# Analysis by {factor}'])
                         factor_data.to_csv(buffer, index=False)
-                        break
-            else:
+            elif not buffer.tell():
                 # Convert dict to CSV format
                 flattened = self._flatten_dict(data)
                 df = pd.DataFrame(list(flattened.items()), columns=['Key', 'Value'])
@@ -235,7 +278,12 @@ class ExportService:
             df = pd.DataFrame({'Info': ['No data available for export']})
             df.to_csv(buffer, index=False)
         
-        return buffer.getvalue().encode('utf-8')
+        safe = io.StringIO()
+        writer = csv.writer(safe)
+        for row in csv.reader(io.StringIO(buffer.getvalue())):
+            writer.writerow(["'" + v if v.lstrip().startswith(('=', '+', '@', '-'))
+                             and not re.fullmatch(r'[+-]?[0-9]+(?:\.[0-9]+)?',v) else v for v in row])
+        return safe.getvalue().encode('utf-8')
     
     def _export_to_pdf(self, data: Union[pd.DataFrame, Dict[str, Any]], filename: str, include_charts: bool) -> bytes:
         """Export to PDF with formatting"""
@@ -287,7 +335,7 @@ class ExportService:
             if 'insights' in data and data['insights']:
                 story.append(Paragraph("Key Insights", styles['Heading2']))
                 for insight in data['insights']:
-                    story.append(Paragraph(f"• {insight}", styles['Normal']))
+                    story.append(Paragraph(f"• {escape(str(insight))}", styles['Normal']))
                 story.append(Spacer(1, 20))
             
             # Data tables
@@ -298,7 +346,7 @@ class ExportService:
                         if len(story) > 4:
                             story.append(PageBreak())
                         
-                        story.append(Paragraph(f"Analysis by {factor}", styles['Heading2']))
+                        story.append(Paragraph(f"Analysis by {escape(str(factor))}", styles['Heading2']))
                         
                         # Convert dataframe to table
                         story.append(Paragraph(f"Showing {min(20, len(factor_data))} of {len(factor_data)} rows", styles['Normal']))
@@ -390,7 +438,7 @@ class ExportService:
     def _json_serializer(self, obj):
         """JSON serializer for complex objects"""
         if isinstance(obj, pd.DataFrame):
-            return obj.to_dict(orient='records')
+            return json.loads(obj.to_json(orient='records', date_format='iso'))
         elif isinstance(obj, datetime):
             return obj.isoformat()
         elif isinstance(obj, go.Figure):
@@ -449,7 +497,7 @@ class ExportService:
                     
                     html_parts.append(f'''
                     <div class="metric">
-                        <div class="metric-value">{formatted_value}</div>
+                        <div class="metric-value">{escape(formatted_value)}</div>
                         <div class="metric-label">{key.replace('_', ' ').title()}</div>
                     </div>
                     ''')
@@ -459,13 +507,13 @@ class ExportService:
             if 'insights' in data:
                 html_parts.append("<h2>Key Insights</h2>")
                 for insight in data['insights']:
-                    html_parts.append(f'<div class="insight">{insight}</div>')
+                    html_parts.append(f'<div class="insight">{escape(str(insight))}</div>')
             
             # Data tables
             if 'by_factors' in data:
                 for factor, factor_data in data['by_factors'].items():
                     if isinstance(factor_data, pd.DataFrame):
-                        html_parts.append(f"<h2>Analysis by {factor}</h2>")
+                        html_parts.append(f"<h2>Analysis by {escape(str(factor))}</h2>")
                         html_parts.append(factor_data.to_html(classes='data-table', index=False))
             
             # Charts

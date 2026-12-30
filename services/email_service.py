@@ -1,4 +1,6 @@
 import smtplib
+import ssl
+import pandas as pd
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.application import MIMEApplication
@@ -67,12 +69,13 @@ class EmailService:
                     )
             
             # Send email
-            with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
-                server.starttls()
+            with smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=30) as server:
+                server.starttls(context=ssl.create_default_context())
                 server.login(self.smtp_username, self.smtp_password)
-                server.send_message(msg)
+                if server.send_message(msg):
+                    return False
             
-            logger.info(f"Email sent successfully to {recipient_emails}")
+            logger.info("SMTP accepted the report")
             return True
             
         except Exception as e:
@@ -173,7 +176,7 @@ class EmailService:
             </div>
         </body>
         </html>
-        """)
+        """, autoescape=True)
         
         # Prepare template data
         template_data = {
@@ -205,7 +208,7 @@ class EmailService:
             part = MIMEImage(content)
         else:
             part = MIMEApplication(content)
-            part['Content-Type'] = mime_type
+            part.set_type(mime_type)
         
         part['Content-Disposition'] = f'attachment; filename="{filename}"'
         msg.attach(part)
@@ -226,8 +229,8 @@ class EmailService:
         """
         # This would integrate with a task scheduler like Celery or APScheduler
         # For now, just log the configuration
-        logger.info(f"Report scheduled: {frequency} to {recipient_emails}")
-        return True
+        logger.warning("Use services.delivery.schedule for approved one-time deliveries")
+        return False
     
     def create_chart_image(self, fig: go.Figure) -> bytes:
         """Convert Plotly figure to image bytes for email attachment"""
@@ -236,8 +239,8 @@ class EmailService:
     def test_connection(self) -> bool:
         """Test SMTP connection"""
         try:
-            with smtplib.SMTP(self.smtp_server, self.smtp_port) as server:
-                server.starttls()
+            with smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=30) as server:
+                server.starttls(context=ssl.create_default_context())
                 server.login(self.smtp_username, self.smtp_password)
             logger.info("SMTP connection test successful")
             return True

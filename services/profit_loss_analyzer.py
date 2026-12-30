@@ -231,6 +231,8 @@ class ProfitLossAnalyzer:
         """Analyze P&L trends over time"""
         # Convert to datetime
         df[date_col] = pd.to_datetime(df[date_col])
+        if df[date_col].isna().any():
+            raise ValueError("Review missing dates before calculating trends.")
         
         # Monthly trends
         df['year_month'] = df[date_col].dt.to_period('M')
@@ -276,25 +278,26 @@ class ProfitLossAnalyzer:
         if len(time_series_df) < 2:
             return {}
         
-        # Calculate month-over-month growth
-        revenue_growth = time_series_df['total_revenue'].pct_change().mean() * 100
-        expense_growth = time_series_df['total_expense'].pct_change().mean() * 100
-        profit_growth = time_series_df['profit'].pct_change().mean() * 100
-        
-        # Calculate CAGR if more than 12 months
-        if len(time_series_df) > 12:
-            n_periods = len(time_series_df)
-            revenue_cagr = ((time_series_df['total_revenue'].iloc[-1] / time_series_df['total_revenue'].iloc[0]) ** (12/n_periods) - 1) * 100
-        else:
-            revenue_cagr = None
-        
+        # Compare adjacent calendar months only, excluding nonpositive baselines.
+        monthly = time_series_df.reindex(pd.period_range(
+            time_series_df.index.min(), time_series_df.index.max(), freq="M"))
+        def average(series):
+            previous = series.shift()
+            rates = (series / previous.where(previous > 0) - 1).dropna()
+            return float(rates.mean() * 100) if not rates.empty else None
+
+        sales = monthly['total_revenue']
+        span = len(monthly) - 1
+        cagr = None
+        if span >= 12 and sales.iloc[0] > 0 and sales.iloc[-1] >= 0:
+            cagr = float(((sales.iloc[-1] / sales.iloc[0]) ** (12 / span) - 1) * 100)
         return {
-            'avg_revenue_growth_%': revenue_growth,
-            'avg_expense_growth_%': expense_growth,
-            'avg_profit_growth_%': profit_growth,
-            'revenue_cagr_%': revenue_cagr
+            'avg_revenue_growth_%': average(sales),
+            'avg_expense_growth_%': average(monthly['total_expense']),
+            'avg_profit_growth_%': average(monthly['profit']),
+            'revenue_cagr_%': cagr
         }
-    
+
     def _create_pl_chart(self, analysis_df: pd.DataFrame, factor: str) -> go.Figure:
         """Create P&L visualization"""
         fig = go.Figure()
@@ -367,9 +370,9 @@ class ProfitLossAnalyzer:
         # Trend insights
         if 'trends' in results and results['trends']:
             growth_rates = results['trends'].get('growth_rates', {})
-            if growth_rates.get('avg_revenue_growth_%', 0) < 0:
+            if (growth_rates.get('avg_revenue_growth_%') or 0) < 0:
                 insights.append("📉 Revenue is declining - urgent attention needed")
-            elif growth_rates.get('avg_revenue_growth_%', 0) > 10:
+            elif (growth_rates.get('avg_revenue_growth_%') or 0) > 10:
                 insights.append("📈 Strong revenue growth trend")
         
         return insights
