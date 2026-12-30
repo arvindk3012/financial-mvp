@@ -90,6 +90,9 @@ if 'uploaded_data' not in st.session_state:
 if 'processed_data' not in st.session_state:
     st.session_state.processed_data = None
 
+from services.pilot import identity
+history_scope, actor, role = identity(st)
+
 # Initialize services
 @st.cache_resource
 def init_services():
@@ -106,8 +109,7 @@ def init_services():
 
 analysis_service, pl_analyzer, email_service, pdf_processor, export_service = init_services()
 
-# Only set this variable in an isolated, single-business operator deployment.
-history_scope = os.getenv("V1_OPERATOR_SCOPE") or st.session_state.session_id
+
 
 
 def save_history(kind, result, summary):
@@ -208,7 +210,7 @@ with st.sidebar:
 if selected == "🏠 Dashboard":
     st.header("Welcome to Financial Data Analyzer Pro")
     from services.inr_report import dashboard
-    dashboard(st)
+    dashboard(st, history_scope, actor, role, db_connection.get_session)
     
     # Feature cards
     st.markdown("### 🚀 Key Features")
@@ -555,7 +557,7 @@ elif selected == "📤 Upload & Analyze":
                                 ai_prompt = f"""
                                 Analyze the following financial data and answer this question: {user_prompt}
                                 
-                                File: {context['filename']}
+
                                 Statement Type: {analysis_results.get('statement_type', 'Unknown')}
                                 Data Shape: {context['data_shape']}
                                 Time Periods: {', '.join(analysis_results.get('time_periods', []))}
@@ -1512,6 +1514,9 @@ elif selected == "📈 Analysis History":
             st.error(f"Error loading history: {str(e)}")
 
 elif selected == "⚙️ Settings":
+    if role != "admin":
+        st.warning("Administrator access required.")
+        st.stop()
     st.header("Settings & Configuration")
     
     tabs = st.tabs(["General", "Email Config", "API Keys", "Database", "Advanced"])
@@ -1604,7 +1609,7 @@ elif selected == "⚙️ Settings":
         smtp_password = st.text_input(
             "SMTP Password",
             type="password",
-            value=os.getenv('SMTP_PASSWORD', ''),
+            value='',
             help="Your email password or app-specific password",
             key="smtp_pass"
         )
@@ -1640,7 +1645,7 @@ elif selected == "⚙️ Settings":
         openai_key = st.text_input(
             "OpenAI API Key",
             type="password",
-            value=os.getenv('OPENAI_API_KEY', ''),
+            value='',
             help="Your OpenAI API key for AI-powered analysis",
             key="openai_key"
         )
@@ -1744,7 +1749,7 @@ elif selected == "⚙️ Settings":
         
         debug_mode = st.checkbox(
             "Debug mode",
-            value=os.getenv('DEBUG', 'True') == 'True',
+            value=os.getenv('DEBUG', 'False') == 'True',
             help="Enable detailed logging and error messages",
             key="debug_mode"
         )
@@ -1752,10 +1757,9 @@ elif selected == "⚙️ Settings":
         if debug_mode:
             st.markdown("#### Session State Debug")
             # Show non-sensitive session state
-            debug_state = {k: v for k, v in st.session_state.items() 
-                          if k not in ['uploaded_data', 'processed_data', 'current_analysis']}
-            st.json(debug_state)
-            
+            st.json({"loaded": st.session_state.uploaded_data is not None,
+                     "analysis_count": len(st.session_state.analysis_history)})
+
             if st.checkbox("Show data shapes", key="show_shapes"):
                 if st.session_state.uploaded_data is not None:
                     if isinstance(st.session_state.uploaded_data, pd.DataFrame):

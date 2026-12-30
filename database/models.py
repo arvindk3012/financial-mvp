@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, Column, Integer, String, Text, DateTime, JSON, Float
+from sqlalchemy import UniqueConstraint, ForeignKey, Column, Integer, String, Text, DateTime, JSON, Float
 from sqlalchemy.ext.declarative import declarative_base
 from datetime import datetime
 
@@ -60,3 +60,15 @@ class UploadScope(Base):
     __tablename__ = 'upload_scopes'
     file_upload_id = Column(Integer, ForeignKey('file_uploads.id'), primary_key=True)
     scope = Column(String(255), nullable=False, index=True)
+
+
+class ReportVersion(Base):
+    """An approved snapshot. Corrections append a new version."""
+    __tablename__ = 'inr_report_versions'
+    id = Column(Integer, primary_key=True)
+    scope = Column(String(255), nullable=False, index=True)
+    digest = Column(String(64), nullable=False)
+    reviewer = Column(String(128), nullable=False)
+    approved_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    snapshot = Column(JSON, nullable=False)
+    __table_args__ = (UniqueConstraint('scope', 'digest'),)

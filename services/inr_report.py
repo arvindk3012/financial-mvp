@@ -1,3 +1,4 @@
+import hashlib
 """INR management reporting. All amounts remain integer paise until display."""
 from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
@@ -140,7 +141,29 @@ def pdf(report):
     return out.getvalue()
 
 
-def dashboard(st):
+def dashboard(st, scope, actor, role, factory):
+    from services.pilot import approve, versions, retrieve, fingerprint
+    from services.insights import overview
+    from sqlalchemy.exc import SQLAlchemyError
+
+    with st.expander('Approved INR reports'):
+        if st.checkbox('Load up to 100 recent approvals'):
+            try:
+                records = versions(factory, scope)
+                if records:
+                    options = {v: f'#{v} • {when} UTC • {user}' for v, user, when in records}
+                    version = st.selectbox('Approved version', list(options), format_func=options.get)
+                    saved = retrieve(factory, scope, version)
+                    if saved:
+                        st.caption(f"{saved['rows']} rows • {saved['duplicates']} repeated rows")
+                        st.write(narrative(saved['report']))
+                        st.download_button('Approved Excel', workbook(saved['report']), f'approved-{version}.xlsx')
+                        st.download_button('Approved PDF', pdf(saved['report']), f'approved-{version}.pdf')
+                else:
+                    st.info('No approved reports in this workspace.')
+            except SQLAlchemyError:
+                st.warning('History unavailable. Check database initialization.')
+
     st.subheader('INR business report')
     st.caption('One INR ledger per report. Use positive costs and exclude totals. Excel uses the first sheet.')
     source = st.file_uploader('Ledger', type=['csv','xlsx','xls'], key='inr_ledger')
@@ -162,10 +185,19 @@ def dashboard(st):
                   zip(cols, ['Date', 'Sales', 'Cost', 'Product'])]
         pattern = st.selectbox('Date format', ['%Y-%m-%d','%d/%m/%Y','%d-%m-%Y','%m/%d/%Y'])
         hindi = st.radio('Summary', ['English','हिन्दी'], horizontal=True) == 'हिन्दी'
-    if not st.checkbox("I verified INR, column mapping and exclusion of subtotal rows.", key=str((source.file_id, fields, pattern))):
-        return
     if None in fields:
         st.info('Map all four columns.')
+        return
+    duplicates = int(df.duplicated().sum())
+    blanks = int(df[fields[-1]].astype(str).str.strip().eq('').sum())
+    st.caption(f'{len(df)} rows • {blanks} missing product labels will be grouped as Unassigned.')
+    mapping_key = str((source.file_id, fields, pattern))
+    if duplicates:
+        st.warning(f'{duplicates} repeated rows after the first occurrence. No rows removed.')
+        st.dataframe(df[df.duplicated(keep=False)].head(20))
+        if not st.checkbox('These repeats represent separate transactions.', key='repeat'+mapping_key):
+            return
+    if not st.checkbox('I verified INR, column mapping and exclusion of subtotal rows.', key=mapping_key):
         return
     try:
         report = calculate(df, *fields, pattern)
@@ -174,7 +206,19 @@ def dashboard(st):
         st.error(str(exc))
         return
     st.success(f'{len(df)} rows • monthly and product totals reconcile')
+    overview(st, report, money)
     st.write(narrative(report, hindi))
+    snapshot = dict(report=report, rows=len(df), duplicates=duplicates, fields=fields,
+                    date_format=pattern, source_digest=hashlib.sha256(source.getvalue()).hexdigest())
+    if role in ('reviewer', 'admin'):
+        if st.button('Approve and save this version', key=fingerprint(snapshot)):
+            try:
+                number = approve(factory, scope, actor, role, snapshot)
+                st.success(f'Approved version #{number}. Load approved reports to retrieve it.')
+            except SQLAlchemyError:
+                st.error('Approval unavailable. Verify database configuration and table setup.')
+    else:
+        st.caption('Draft only. A reviewer must approve this ledger.')
     for title in ['Month', 'Product']:
         rows = report[title]
         st.dataframe(pd.DataFrame([[k, money(r), money(c), money(p), m]
@@ -183,8 +227,8 @@ def dashboard(st):
                      hide_index=True, use_container_width=True)
     if spikes(report):
         st.warning('Costs rose at least 25% versus the previous calendar month: ' + ', '.join(spikes(report)))
-    st.download_button('Excel detail', excel, 'INR-report.xlsx')
-    st.download_button('PDF summary', pdf(report), 'INR-summary.pdf')
+    st.download_button('Draft Excel detail', excel, 'INR-report.xlsx')
+    st.download_button('Draft PDF summary', pdf(report), 'INR-summary.pdf')
     if st.button('Send totals and spike count to OpenAI for a draft summary'):
         from services.openai_service import OpenAIService
         try:

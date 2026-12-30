@@ -1,3 +1,4 @@
+from services.privacy import mask
 import os
 from openai import OpenAI
 from typing import Dict, Any, Optional
@@ -44,7 +45,7 @@ class OpenAIService:
         try:
             logger.info(f"Attempting OpenAI API call for {analysis_type}")
 
-            prompt = custom_prompt or self._build_analysis_prompt(data_summary, analysis_type)
+            prompt = mask(custom_prompt or self._build_analysis_prompt(data_summary, analysis_type))
             max_prompt_length = 2000
             if len(prompt) > max_prompt_length:
                 prompt = prompt[:max_prompt_length] + "...\n\nPlease provide analysis based on the above data."
@@ -181,7 +182,7 @@ class OpenAIService:
                         "role": "system",
                         "content": f"Summarize in {max_length} characters or less. Be concise.",
                     },
-                    {"role": "user", "content": text[:1000]},
+                    {"role": "user", "content": mask(text)[:1000]},
                 ],
                 temperature=0.5,
                 max_tokens=100,
@@ -190,3 +191,4 @@ class OpenAIService:
         except Exception as e:
             logger.error(f"Summary generation error: {str(e)}")
             return "Summary generation failed."
+

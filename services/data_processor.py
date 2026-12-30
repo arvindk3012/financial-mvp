@@ -6,8 +6,6 @@ from datetime import datetime
 import json
 import traceback
 
-# Set up more detailed logging
-logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 
 class DataProcessor:
