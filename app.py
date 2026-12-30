@@ -207,6 +207,8 @@ with st.sidebar:
 # Main content area
 if selected == "🏠 Dashboard":
     st.header("Welcome to Financial Data Analyzer Pro")
+    from services.inr_report import dashboard
+    dashboard(st)
     
     # Feature cards
     st.markdown("### 🚀 Key Features")
