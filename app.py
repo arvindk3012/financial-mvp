@@ -38,13 +38,23 @@ st.set_page_config(
 st.markdown("""
 <style>
     .main-header {
-        font-size: 3rem;
-        font-weight: bold;
-        background: linear-gradient(90deg, #1f77b4 0%, #ff7f0e 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: red;
-        text-align: center;
-        margin-bottom: 2rem;
+        background: linear-gradient(115deg,#102d42,#10685f);
+        color: white;
+        font-size: clamp(1.25rem, 3vw, 2rem);
+        letter-spacing: -.03em;
+        padding: 1.2rem 1.6rem;
+        border-radius: 14px;
+        margin-bottom: 1rem;
+    }
+    [data-testid="stMetric"] {
+        border: 1px solid rgba(80,130,145,.28);
+        border-top: 3px solid #139487;
+        border-radius: 12px;
+        padding: .8rem 1rem;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: clamp(1rem, 2vw, 1.6rem);
+        font-variant-numeric: tabular-nums;
     }
     .feature-card {
         background-color: #f0f2f6;
@@ -208,70 +218,42 @@ with st.sidebar:
 
 # Main content area
 if selected == "🏠 Dashboard":
-    st.header("Welcome to Financial Data Analyzer Pro")
     from services.inr_report import dashboard
-    dashboard(st, history_scope, actor, role, db_connection.get_session)
-    
-    # Feature cards
-    st.markdown("### 🚀 Key Features")
-    
-    col1, col2, col3, col4 = st.columns(4)
-    
-    with col1:
-        st.markdown("""
-        <div class="feature-card">
-            <h3>📊 Advanced Analytics</h3>
-            <p>AI-powered financial analysis with multiple perspectives</p>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    with col2:
-        st.markdown("""
-        <div class="feature-card">
-            <h3>💰 P&L Analysis</h3>
-            <p>Multi-factor profit & loss analysis with insights</p>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    with col3:
-        st.markdown("""
-        <div class="feature-card">
-            <h3>📧 Email Reports</h3>
-            <p>Automated report generation and distribution</p>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    with col4:
-        st.markdown("""
-        <div class="feature-card">
-            <h3>📄 PDF Support</h3>
-            <p>Extract and analyze data from PDF documents</p>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    # Quick actions
-    if selected == "🏠 Dashboard":
-     st.header("Welcome to Financial Data Analyzer Pro")
-    
-    # Feature cards (keep as is)
-    
-    # Quick actions - Fixed version
-    # Replace the Quick Actions section with this simpler version:
+    from services.bank import bank_view
+    from services.business import administration, profile_for
+    from sqlalchemy.exc import SQLAlchemyError
+    import base64
 
-# Quick actions
-    st.markdown("### ⚡ Quick Actions")
+    factory = db_connection.get_session
+    try:
+        profile = profile_for(factory, history_scope)
+    except SQLAlchemyError:
+        profile = {}
+        st.caption("Local preview • Business settings unavailable until database setup.")
+    if profile.get("logo"):
+        st.image(base64.b64decode(profile["logo"]), width=112)
+    st.header(profile.get("name", "Business overview"))
+    st.caption("Financial workspace   /   INR   •   " + role.title())
+    sections = ["Profit & loss", "Bank cash flow", "Tools"]
+    if role == 'admin':
+        sections.append("Business settings")
+    section = st.radio("Workspace", sections, horizontal=True)
+    if section == sections[0]:
+        dashboard(st, history_scope, actor, role, factory, profile)
+    elif section == sections[1]:
+        bank_view(st, profile)
+    elif section == "Business settings" and role == "admin":
+        administration(st, factory, history_scope, role, profile)
+    else:
+        for col, title, body in zip(st.columns(3),
+                ["Analyze", "Review", "Distribute"],
+                ["Upload & Analyze accepts spreadsheets. PDF Processing extracts tables.",
+                 "Profit & Loss Analysis groups results by factor. Analysis History lists saved runs.",
+                 "Export Data generates files. Email Reports sends selected reports."]):
+            with col.container(border=True):
+                st.subheader(title)
+                st.write(body)
 
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        st.info("📤 **Upload New Data**\n\nUse the sidebar to navigate to 'Upload & Analyze'")
-
-    with col2:
-        st.info("💰 **Run P&L Analysis**\n\nUpload data first, then go to 'Profit & Loss Analysis'")
-
-    with col3:
-        st.info("📊 **Export Reports**\n\nNavigate to 'Export Data' in the sidebar")
-    
     # Recent activity
     if st.session_state.analysis_history:
         st.markdown("### 📅 Recent Activity")

@@ -72,3 +72,29 @@ class ReportVersion(Base):
     approved_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     snapshot = Column(JSON, nullable=False)
     __table_args__ = (UniqueConstraint('scope', 'digest'),)
+
+
+class BusinessProfile(Base):
+    __tablename__ = 'pilot_business_profiles'
+    scope = Column(String(255), primary_key=True)
+    settings = Column(JSON, nullable=False)
+
+
+class Member(Base):
+    __tablename__ = 'pilot_members'
+    scope = Column(String(255), primary_key=True)
+    username = Column(String(80), primary_key=True)
+    password_hash = Column(String(80), nullable=False)
+    role = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False)
+
+
+class Delivery(Base):
+    __tablename__ = 'pilot_deliveries'
+    id = Column(Integer, primary_key=True)
+    scope = Column(String(255), nullable=False, index=True)
+    version = Column(Integer, ForeignKey('inr_report_versions.id'), nullable=False)
+    recipient = Column(String(254), nullable=False)
+    due = Column(DateTime, nullable=False, index=True)
+    status = Column(String(20), nullable=False)
+    __table_args__ = (UniqueConstraint('scope', 'version', 'recipient', 'due'),)

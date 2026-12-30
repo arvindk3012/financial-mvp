@@ -43,3 +43,27 @@ The dashboard counts exact repeat rows without removing them. Inspect the previe
 Legacy AI text now masks common email, payment ID, numeric identifier, PAN and IFSC patterns. This cannot reliably remove names, addresses or all identifiers. Keep live data out of AI, logs and email during testing. The new dashboard AI action only uses aggregate amounts and counts.
 
 Run python -m unittest discover -s tests. Before wider testing, exercise approval, history, logout and business separation against disposable PostgreSQL. Roll back by stopping writes and switching back privately, retaining both additive tables. Earlier versions lack the login gate.
+
+## Sprint 4 • bank analysis and operations
+
+Use Python 3.12 and the existing requirements. Start on a restored test copy. Back up first and confirm the environment points at the intended test database. Run python -m database.init_db once to add pilot_business_profiles, pilot_members and pilot_deliveries. No existing rows need conversion. Stop the worker before reverting code and retain the added tables and pending jobs. Old approved snapshots keep the original default branding.
+
+### Dashboard
+
+Choose Bank cash flow. Map date, description, debit and credit in a single INR account export. Each row needs one positive amount and a blank or zero counterpart. The app accepts CSV and the first Excel sheet up to 10 MB. Review exact duplicates. Categories are keyword suggestions. Outflows include transfers and loan payments, so they do not measure accounting expenses. Enter the last closing balance for a three-month scenario based on three consecutive complete months. The app cannot verify month completeness. Bank data is not written to report history.
+
+Business settings controls the report name, logo, margin alert, outflow threshold and reserve. Use a stable scope or named business account for persistence. Pilot PDF names use printable ASCII and logos must be PNG or JPEG up to 1 MB and 4 megapixels. New approved snapshots retain the branding at approval.
+
+### Member management
+
+Keep V1_REQUIRE_LOGIN=1 and a bootstrap admin in V1_ACCOUNTS for each business. Enable V1_MANAGED_USERS=1 after initialization. Business settings lets each admin create operators or reviewers, change roles, reset passwords and disable accounts without removing data. A member named sam under demo signs in as demo/sam. Configuration accounts remain controlled by the deployment operator. Changes are checked at the next Streamlit interaction.
+
+### One-time scheduled reports
+
+Set V1_RECIPIENTS in the service environment to a JSON map such as {"business:demo":["reports@example.invalid"]}. Use addresses approved by the business. Only an admin can schedule an existing approved INR version. Enter Indian time. The queue shows UTC. Pending jobs can be cancelled. The worker checks scope and the recipient list again, generates PDF and Excel from that snapshot, and sends both through STARTTLS SMTP.
+
+Delivery is off by default. Only after testing with a sandbox, set V1_ENABLE_DELIVERY=1 for the worker process and configure SMTP_SERVER, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and optionally SENDER_EMAIL. Run python -m services.delivery once per minute via Task Scheduler or cron from the project directory using the same database and recipient configuration. No scheduler is installed automatically. Processing and needs_review jobs are never automatically resent. Check provider records before scheduling replacements. This does not control the existing manual email action.
+
+### Verification
+
+Run python -m unittest discover -s tests and, with the project root on PYTHONPATH, python tests/smoke_sprint4.py. The workflow tests default to in-memory SQLite. Set V1_TEST_POSTGRES to a disposable PostgreSQL SQLAlchemy URL with schema creation permission to run those tests in a temporary schema inside a rolled-back transaction. They use an in-memory message collector with no SMTP connection.

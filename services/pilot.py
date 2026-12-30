@@ -32,6 +32,17 @@ def authenticate(users, username, password):
     return valid and 0 < len(raw) <= 72 and username in users
 
 
+def managed(users, factory, login):
+    from database.models import Member
+    for business in {u['business'] for u in users.values() if u['role'] == 'admin'}:
+        if login.startswith(business + '/'):
+            with factory() as db:
+                row = db.get(Member, ('business:' + business, login.split('/', 1)[1]))
+                if row and row.status == 'active':
+                    users[login] = dict(business=business, role=row.role, hash=row.password_hash)
+            break
+
+
 def identity(st):
     raw = os.getenv('V1_ACCOUNTS')
     state = st.session_state
@@ -42,10 +53,20 @@ def identity(st):
     except (ValueError, KeyError, TypeError):
         st.error('Account configuration unavailable. Contact the operator.')
         st.stop()
-    version = hashlib.sha256(raw.encode()).hexdigest()
+    def config_id(login):
+        if os.getenv("V1_MANAGED_USERS") == "1" and "/" in login:
+            from database.connection import db_connection
+            from sqlalchemy.exc import SQLAlchemyError
+            try:
+                managed(users, db_connection.get_session, login)
+            except SQLAlchemyError:
+                st.error("Membership unavailable.")
+                st.stop()
+        return hashlib.sha256((raw + json.dumps(users.get(login))).encode()).hexdigest()
+
     name, config, last = state.get('_login', (None, None, 0))
     now = time.monotonic()
-    if name and (config != version or now - last > 1800):
+    if name and (config != config_id(name) or now - last > 1800):
         state.clear()
         st.rerun()
     if not name:
@@ -53,6 +74,7 @@ def identity(st):
             username = st.text_input('Username')
             password = st.text_input('Password', type='password')
             if st.form_submit_button('Sign in'):
+                version = config_id(username)
                 if now >= state.get('_retry', 0) and authenticate(users, username, password):
                     state.clear()
                     state['_login'] = username, version, now
@@ -60,7 +82,7 @@ def identity(st):
                 state['_retry'] = now + 3
                 st.error('Unable to sign in. Wait three seconds before retrying.')
         st.stop()
-    state['_login'] = name, version, now
+    state['_login'] = name, config, now
     if st.sidebar.button('Sign out'):
         state.clear()
         st.rerun()
