@@ -267,7 +267,7 @@ class ExportService:
                 for key, value in data['summary'].items():
                     if isinstance(value, (int, float)):
                         value = f"{value:,.2f}"
-                    summary_data.append([key.replace('_', ' ').title(), str(value)])
+                    summary_data.append([key.replace('_', ' ').title(), "N/A" if value is None else str(value)])
                 
                 if summary_data:
                     summary_table = Table(summary_data, colWidths=[3*inch, 2*inch])
@@ -301,6 +301,7 @@ class ExportService:
                         story.append(Paragraph(f"Analysis by {factor}", styles['Heading2']))
                         
                         # Convert dataframe to table
+                        story.append(Paragraph(f"Showing {min(20, len(factor_data))} of {len(factor_data)} rows", styles['Normal']))
                         table_data = [factor_data.columns.tolist()] + factor_data.head(20).values.tolist()
                         
                         # Limit columns for PDF width
@@ -331,6 +332,7 @@ class ExportService:
         
         elif isinstance(data, pd.DataFrame) and not data.empty:
             # Single dataframe export
+            story.append(Paragraph(f"Showing {min(50, len(data))} of {len(data)} rows", styles['Normal']))
             table_data = [data.columns.tolist()] + data.head(50).values.tolist()
             
             # Limit columns

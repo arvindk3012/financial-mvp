@@ -8,6 +8,22 @@ import plotly.express as px
 
 logger = logging.getLogger(__name__)
 
+def validate_mapping(df, revenue, costs, confirmed=False):
+    if not df.columns.is_unique or not revenue or not costs:
+        raise ValueError("Select both sales and cost fields with unique column names.")
+    if len(set(revenue + costs)) != len(revenue + costs):
+        raise ValueError("Each field may appear only once.")
+    if not confirmed and (len(revenue) != 1 or len(costs) != 1):
+        raise ValueError("Confirm one sales and one cost field. Exclude subtotal columns.")
+    if set(revenue).intersection(costs):
+        raise ValueError("Sales and cost fields must differ.")
+    for field in revenue + costs:
+        values = df[field]
+        if (not pd.api.types.is_numeric_dtype(values) or values.isna().any()
+                or not np.isfinite(values).all()):
+            raise ValueError(f"Review missing or invalid amounts in {field}.")
+
+
 class ProfitLossAnalyzer:
     """Advanced Profit & Loss analysis with multiple factors"""
     
@@ -21,7 +37,8 @@ class ProfitLossAnalyzer:
         factors: List[str],
         date_column: Optional[str] = None,
         revenue_columns: Optional[List[str]] = None,
-        expense_columns: Optional[List[str]] = None
+        expense_columns: Optional[List[str]] = None,
+        confirmed_components: bool = False
     ) -> Dict[str, Any]:
         """
         Analyze P&L by multiple factors (department, region, product, etc.)
@@ -35,11 +52,18 @@ class ProfitLossAnalyzer:
         """
         try:
             # Auto-detect financial columns if not provided
-            if not revenue_columns:
+            if revenue_columns is None or expense_columns is None:
+                confirmed_components = False
+            if revenue_columns is None:
                 revenue_columns = self._detect_financial_columns(df, self.revenue_keywords)
-            if not expense_columns:
+            if expense_columns is None:
                 expense_columns = self._detect_financial_columns(df, self.expense_keywords)
             
+            validate_mapping(df, revenue_columns, expense_columns, confirmed_components)
+            df = df.copy()
+            for factor in factors:
+                if factor in df and df[factor].isna().any():
+                    df[factor] = df[factor].astype(object).fillna("Unassigned")
             logger.info(f"Revenue columns: {revenue_columns}")
             logger.info(f"Expense columns: {expense_columns}")
             
@@ -110,14 +134,14 @@ class ProfitLossAnalyzer:
         total_revenue = df[revenue_cols].sum().sum() if revenue_cols else 0
         total_expense = df[expense_cols].sum().sum() if expense_cols else 0
         net_profit = total_revenue - total_expense
-        margin = (net_profit / total_revenue * 100) if total_revenue > 0 else 0
+        margin = (net_profit / total_revenue * 100) if total_revenue > 0 else None
         
         return {
             "total_revenue": float(total_revenue),
             "total_expense": float(total_expense),
             "net_profit": float(net_profit),
-            "profit_margin": float(margin),
-            "expense_ratio": float(total_expense / total_revenue * 100) if total_revenue > 0 else 0
+            "profit_margin": float(margin) if margin is not None else None,
+            "expense_ratio": float(total_expense / total_revenue * 100) if total_revenue > 0 else None
         }
     
     def _analyze_by_factor(
@@ -137,7 +161,7 @@ class ProfitLossAnalyzer:
                 revenue = factor_df[revenue_cols].sum().sum() if revenue_cols else 0
                 expense = factor_df[expense_cols].sum().sum() if expense_cols else 0
                 profit = revenue - expense
-                margin = (profit / revenue * 100) if revenue > 0 else 0
+                margin = (profit / revenue * 100) if revenue > 0 else None
                 
                 grouped_data.append({
                     factor: value,
@@ -172,7 +196,7 @@ class ProfitLossAnalyzer:
                 'revenue': revenue,
                 'expense': expense,
                 'profit': profit,
-                'margin_%': (profit / revenue * 100) if revenue > 0 else 0,
+                'margin_%': (profit / revenue * 100) if revenue > 0 else None,
                 'records': len(group)
             })
             results.append(result)
@@ -322,7 +346,9 @@ class ProfitLossAnalyzer:
         
         # Overall P&L insights
         summary = results['summary']
-        if summary['profit_margin'] < 10:
+        if summary['profit_margin'] is None:
+            insights.append("Margin unavailable for non-positive revenue.")
+        elif summary['profit_margin'] < 10:
             insights.append(f"⚠️ Low profit margin ({summary['profit_margin']:.1f}%) - consider cost optimization")
         elif summary['profit_margin'] > 30:
             insights.append(f"✅ Excellent profit margin ({summary['profit_margin']:.1f}%)")

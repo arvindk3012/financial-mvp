@@ -64,6 +64,7 @@ class IntegratedFinancialProcessor:
                 'filename': filename,
                 'upload_time': datetime.now().isoformat(),
                 'data_shape': df.shape,
+                'full_data': df,
                 'data_preview': df.head(20),
                 'statement_type': structure['statement_type'],
                 'time_periods': structure['time_periods'],

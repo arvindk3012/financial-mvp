@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, JSON, Float
+from sqlalchemy import ForeignKey, Column, Integer, String, Text, DateTime, JSON, Float
 from sqlalchemy.ext.declarative import declarative_base
 from datetime import datetime
 
@@ -53,3 +53,10 @@ class UserSession(Base):
     last_activity = Column(DateTime, default=datetime.utcnow)
     total_analyses = Column(Integer, default=0)
     total_files_processed = Column(Integer, default=0)
+
+
+class UploadScope(Base):
+    """Only explicitly assigned uploads are visible in operator history."""
+    __tablename__ = 'upload_scopes'
+    file_upload_id = Column(Integer, ForeignKey('file_uploads.id'), primary_key=True)
+    scope = Column(String(255), nullable=False, index=True)

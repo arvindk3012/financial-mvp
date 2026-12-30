@@ -21,7 +21,7 @@ from utils.validators import FileValidator
 from utils.formatters import DataFormatter
 from utils.visualizations import ChartGenerator
 from database.connection import db_connection
-from database.models import AnalysisResult, FileUpload
+from database.models import AnalysisResult, FileUpload, UploadScope
 
 # Load environment variables
 load_dotenv()
@@ -105,6 +105,20 @@ def init_services():
         return None, None, None, None, None
 
 analysis_service, pl_analyzer, email_service, pdf_processor, export_service = init_services()
+
+# Only set this variable in an isolated, single-business operator deployment.
+history_scope = os.getenv("V1_OPERATOR_SCOPE") or st.session_state.session_id
+
+
+def save_history(kind, result, summary):
+    try:
+        filename = (st.session_state.get("current_file_data") or {}).get("filename", "report")
+        if kind == "profit_loss":
+            filename = st.session_state.get("pl_filename", filename)
+        analysis_service.save_result(history_scope, filename, kind, result, summary)
+    except Exception:
+        st.warning("Result available but history was not saved. Check database initialization.")
+
 # Add this at the beginning of your app.py, right after the session state initialization:
 # Add this where you initialize other services
 try:
@@ -332,6 +346,9 @@ elif selected == "📤 Upload & Analyze":
                                             if df is not None:
                                                 st.dataframe(df)
                                                 if st.button(f"Use Table {i+1} for Analysis", key=f"use_pdf_table_{i}"):
+                                                    st.session_state.uploaded_data = df
+                                                    st.session_state.pl_filename = uploaded_file.name
+                                                    st.session_state.current_analysis = None
                                                     st.session_state.current_file_data = {
                                                         'file_id': file_id,
                                                         'filename': uploaded_file.name,
@@ -362,12 +379,15 @@ elif selected == "📤 Upload & Analyze":
                         if results.get('success', False):
                             st.success(f"✅ Successfully analyzed {uploaded_file.name}")
                             
+                            st.session_state.uploaded_data = results.pop('full_data')
+                            st.session_state.pl_filename = uploaded_file.name
+                            st.session_state.current_analysis = None
                             # Store the processed data
                             st.session_state.current_file_data = {
                                 'file_id': file_id,
                                 'filename': uploaded_file.name,
                                 'upload_time': upload_time,
-                                'data': results.get('data_preview'),
+                                'data': st.session_state.uploaded_data,
                                 'file_type': uploaded_file.name.split('.')[-1],
                                 'analysis_results': results
                             }
@@ -559,6 +579,7 @@ elif selected == "📤 Upload & Analyze":
                                 
                                 if ai_result['success']:
                                     ai_response_content = ai_result['analysis']
+                                    save_history("custom_analysis", ai_result, analysis_results.get("summary", {}))
                                     
                                     # Generate visualizations if requested
                                     visualizations = []
@@ -986,7 +1007,7 @@ elif selected == "💰 Profit & Loss Analysis":
             st.session_state.selected_page = "📤 Upload & Analyze"
             st.rerun()
     else:
-        df = st.session_state.uploaded_data
+        df = st.session_state.uploaded_data.copy()
         
         # Check if it's a DataFrame
         if not isinstance(df, pd.DataFrame):
@@ -1045,7 +1066,7 @@ elif selected == "💰 Profit & Loss Analysis":
                     revenue_cols = st.multiselect(
                         "Revenue columns",
                         options=numeric_cols,
-                        default=[col for col in numeric_cols if any(keyword in col.lower() for keyword in ['revenue', 'income', 'sales', 'receipt'])],
+                        default=[],
                         help="Select columns that represent revenue/income"
                     )
                 
@@ -1053,11 +1074,15 @@ elif selected == "💰 Profit & Loss Analysis":
                     expense_cols = st.multiselect(
                         "Expense columns",
                         options=numeric_cols,
-                        default=[col for col in numeric_cols if any(keyword in col.lower() for keyword in ['expense', 'cost', 'payment'])],
+                        default=[],
                         help="Select columns that represent expenses/costs"
                     )
                 
-                # Run analysis
+                confirmed = False
+                if len(revenue_cols) > 1 or len(expense_cols) > 1:
+                    confirmed = st.checkbox(
+                        "I verified these components are independent and exclude duplicate totals.",
+                        key=str((st.session_state.get('pl_filename'), revenue_cols, expense_cols)))
                 if st.button("🔍 Analyze P&L", type="primary", key="analyze_pl"):
                     if not selected_factors and categorical_cols:
                         st.error("Please select at least one factor")
@@ -1076,10 +1101,10 @@ elif selected == "💰 Profit & Loss Analysis":
                                     selected_factors,
                                     date_column,
                                     revenue_cols,
-                                    expense_cols
+                                    expense_cols, confirmed_components=confirmed
                                 )
                                 
-                                # Store results
+                                save_history("profit_loss", {"analysis": json.dumps(results["summary"], indent=2)}, results["summary"])
                                 st.session_state.current_analysis = results
                                 
                                 # Display summary
@@ -1095,7 +1120,7 @@ elif selected == "💰 Profit & Loss Analysis":
                                 with col3:
                                     st.metric("Net Profit", f"${summary['net_profit']:,.2f}")
                                 with col4:
-                                    st.metric("Profit Margin", f"{summary['profit_margin']:.1f}%")
+                                    st.metric("Profit Margin", "N/A" if summary["profit_margin"] is None else f"{summary['profit_margin']:.2f}%")
                                 
                                 # Display insights
                                 if results.get('insights'):
@@ -1119,7 +1144,7 @@ elif selected == "💰 Profit & Loss Analysis":
                                                         'revenue': '${:,.2f}',
                                                         'expense': '${:,.2f}',
                                                         'profit': '${:,.2f}',
-                                                        'margin_%': '{:.1f}%'
+                                                        'margin_%': lambda x: 'N/A' if pd.isna(x) else f'{x:.2f}%'
                                                     }),
                                                     use_container_width=True
                                                 )
@@ -1288,6 +1313,8 @@ elif selected == "📄 PDF Processing":
                                 
                                 # Option to use this table
                                 if st.button(f"Use Table {i+1} for Analysis", key=f"use_table_{i}"):
+                                    st.session_state.current_analysis = None
+                                    st.session_state.pl_filename = pdf_file.name
                                     st.session_state.uploaded_data = df
                                     st.success("Table loaded! Go to Analysis section to analyze.")
                 
@@ -1297,6 +1324,8 @@ elif selected == "📄 PDF Processing":
                     st.dataframe(results['financial_data'])
                     
                     if st.button("Use this data for analysis"):
+                        st.session_state.current_analysis = None
+                        st.session_state.pl_filename = pdf_file.name
                         st.session_state.uploaded_data = results['financial_data']
                         st.success("Data loaded! Go to Analysis section to analyze.")
                 
@@ -1412,7 +1441,7 @@ elif selected == "📈 Analysis History":
     else:
         # Fetch history from database
         try:
-            history = analysis_service.get_analysis_history(limit=20)
+            history = analysis_service.get_analysis_history(session_id=history_scope, limit=20)
             
             if history:
                 # Display history summary
@@ -1449,7 +1478,7 @@ elif selected == "📈 Analysis History":
                 )
                 
                 if st.button("View Details", key="view_details"):
-                    details = analysis_service.get_analysis_details(selected_id)
+                    details = analysis_service.get_analysis_details(selected_id, history_scope)
                     
                     if details:
                         st.markdown("---")
@@ -1673,8 +1702,10 @@ elif selected == "⚙️ Settings":
                     session = db_connection.get_session()
                     # Get counts
                     from database.models import FileUpload, AnalysisResult
-                    file_count = session.query(FileUpload).count()
-                    analysis_count = session.query(AnalysisResult).count()
+                    file_count = session.query(UploadScope).filter_by(scope=history_scope).count()
+                    analysis_count = session.query(AnalysisResult).join(
+                        UploadScope, UploadScope.file_upload_id == AnalysisResult.file_upload_id
+                    ).filter(UploadScope.scope == history_scope).count()
                     session.close()
                     
                     st.metric("Total Files", file_count)

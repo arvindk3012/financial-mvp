@@ -3,7 +3,7 @@ import logging
 from datetime import datetime
 from services.openai_service import OpenAIService
 from services.data_processor import DataProcessor
-from database.models import FileUpload, AnalysisResult, ProcessedData
+from database.models import UploadScope, FileUpload, AnalysisResult, ProcessedData
 from database.connection import db_connection
 import json
 
@@ -13,9 +13,32 @@ class AnalysisService:
     """Orchestrates the analysis workflow"""
     
     def __init__(self):
-        self.openai_service = OpenAIService()
+        self.openai_service = None
         self.data_processor = DataProcessor()
     
+    def save_result(self, scope, filename, kind, result, summary):
+        """Persist a completed UI result without repeating the provider call."""
+        if not scope:
+            raise ValueError("Missing history scope")
+        with db_connection.get_session() as db, db.begin():
+            upload = FileUpload(filename=filename, file_type=filename.split('.')[-1],
+                                status='processed')
+            db.add(upload)
+            db.flush()
+            db.add(UploadScope(file_upload_id=upload.id, scope=scope))
+            db.add(ProcessedData(file_upload_id=upload.id, data_type=kind,
+                                 summary_stats=json.loads(json.dumps(summary, default=str))))
+            body = result['analysis']
+            record = AnalysisResult(
+                file_upload_id=upload.id, analysis_type=kind, raw_response=body,
+                parsed_insights=self._parse_insights(body),
+                processing_time=result.get('processing_time', 0),
+                tokens_used=result.get('tokens_used', 0),
+                cost_estimate=result.get('cost_estimate', 0))
+            db.add(record)
+            db.flush()
+            return record.id
+
     def perform_analysis(
         self, 
         file_content, 
@@ -44,6 +67,16 @@ class AnalysisService:
             logger.info(f"Processing file: {filename}")
             processed_data = self.data_processor.process_file(file_content, filename)
             
+            # Step 4: Perform AI analysis
+            logger.info(f"Performing {analysis_type} analysis")
+            ai_results = (self.openai_service or OpenAIService()).analyze_financial_data(
+                processed_data['summary'],
+                analysis_type,
+                custom_prompt
+            )
+            
+            if not session_id:
+                raise ValueError("Missing history scope")
             # Step 2: Save file upload record
             file_upload = FileUpload(
                 filename=filename,
@@ -53,6 +86,7 @@ class AnalysisService:
             )
             session.add(file_upload)
             session.flush()
+            session.add(UploadScope(file_upload_id=file_upload.id, scope=session_id))
             
             # Step 3: Save processed data
             processed_record = ProcessedData(
@@ -63,14 +97,6 @@ class AnalysisService:
                 data_quality_score=processed_data['quality_report']['overall_score']
             )
             session.add(processed_record)
-            
-            # Step 4: Perform AI analysis
-            logger.info(f"Performing {analysis_type} analysis")
-            ai_results = self.openai_service.analyze_financial_data(
-                processed_data['summary'],
-                analysis_type,
-                custom_prompt
-            )
             
             # Step 5: Save analysis results
             if ai_results['success']:
@@ -102,12 +128,6 @@ class AnalysisService:
         except Exception as e:
             session.rollback()
             logger.error(f"Analysis failed: {str(e)}")
-            
-            # Update file upload status
-            if 'file_upload' in locals():
-                file_upload.status = 'failed'
-                file_upload.error_message = str(e)
-                session.commit()
             
             return {
                 "success": False,
@@ -172,7 +192,8 @@ class AnalysisService:
             ).join(
                 FileUpload,
                 AnalysisResult.file_upload_id == FileUpload.id
-            ).order_by(
+            ).join(UploadScope, UploadScope.file_upload_id == FileUpload.id
+            ).filter(UploadScope.scope == session_id, UploadScope.scope != '').order_by(
                 AnalysisResult.created_at.desc()
             ).limit(limit)
             
@@ -215,12 +236,15 @@ class AnalysisService:
         
         return ", ".join(summary_parts) if summary_parts else "Analysis completed"
     
-    def get_analysis_details(self, analysis_id: int) -> Optional[Dict[str, Any]]:
+    def get_analysis_details(self, analysis_id: int, session_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """Get detailed analysis results"""
         session = db_connection.get_session()
         
         try:
-            analysis = session.query(AnalysisResult).filter_by(id=analysis_id).first()
+            analysis = session.query(AnalysisResult).join(
+                UploadScope, UploadScope.file_upload_id == AnalysisResult.file_upload_id
+            ).filter(AnalysisResult.id == analysis_id, UploadScope.scope == session_id,
+                     UploadScope.scope != '').first()
             
             if not analysis:
                 return None

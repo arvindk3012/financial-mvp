@@ -124,7 +124,7 @@ class EmailService:
                         <div class="metric-label">Net Profit</div>
                     </div>
                     <div class="metric">
-                        <div class="metric-value">{{ summary.profit_margin | round(1) }}%</div>
+                        <div class="metric-value">{% if summary.profit_margin is none %}N/A{% else %}{{ summary.profit_margin | round(2) }}%{% endif %}</div>
                         <div class="metric-label">Profit Margin</div>
                     </div>
                     {% endif %}
@@ -154,7 +154,7 @@ class EmailService:
                             <td>{{ performer.name }}</td>
                             <td>${{ performer.revenue | round(2) }}</td>
                             <td>${{ performer.profit | round(2) }}</td>
-                            <td>{{ performer.margin | round(1) }}%</td>
+                            <td>{% if performer.margin is none or performer.margin != performer.margin %}N/A{% else %}{{ performer.margin | round(2) }}%{% endif %}</td>
                         </tr>
                         {% endfor %}
                     </table>
