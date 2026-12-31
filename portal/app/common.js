@@ -1,0 +1,82 @@
+import { ChartNoAxesColumnIncreasing } from "lucide-react";
+
+export function Brand() {
+  return (
+    <a className="brand" href="/">
+      <i>
+        <ChartNoAxesColumnIncreasing size={22} strokeWidth={3} />
+      </i>
+      Financial Analyzer <small>PRO</small>
+    </a>
+  );
+}
+
+export const inr = (v) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(v / 100);
+export const labels = (bank) =>
+  bank ? ["Inflow", "Outflow", "Net movement"] : ["Sales", "Costs", "Profit"];
+
+export async function api(path, body, method) {
+  const form = body instanceof FormData;
+  const response = await fetch("/api/" + path, {
+    method: method || (body ? "POST" : "GET"),
+    cache: "no-store",
+    headers: {
+      "X-Portal": "1",
+      ...(form ? {} : { "Content-Type": "application/json" }),
+    },
+    body: form ? body : JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(
+      typeof result.detail === "string"
+        ? result.detail
+        : result.detail?.[0]?.msg ||
+            "Service unavailable. Check the API and try again.",
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+export function Bars({ months, bank = false }) {
+  const rows = Object.entries(months).sort();
+  const max = rows.reduce((m, [, v]) => Math.max(m, v[0], v[1]), 1);
+  return (
+    <div className="plot">
+      <div className="legend">
+        <span>{labels(bank)[0]}</span>
+        <span>{labels(bank)[1]}</span>
+      </div>
+      <div className="scroll">
+        <div className="bars">
+          {rows.map(([date, vals]) => (
+            <div
+              key={date}
+              className="pair"
+              title={date + " · " + inr(vals[0]) + " / " + inr(vals[1])}
+            >
+              {[0, 1].map((i) => (
+                <div key={i} style={{ height: (100 * vals[i]) / max + "%" }} />
+              ))}
+              <small>
+                {new Date(date + "-01T12:00:00Z").toLocaleString("en-GB", {
+                  month: "short",
+                  year: "2-digit",
+                  timeZone: "UTC",
+                })}
+              </small>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

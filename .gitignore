@@ -44,3 +44,7 @@ build/
 .venv-rc41/
 *.dump
 *.partial
+.venv-s5/
+portal/node_modules/
+portal/.next/
+portal/.env*
