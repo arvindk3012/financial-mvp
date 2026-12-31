@@ -4,7 +4,7 @@ from datetime import timedelta
 from email.message import EmailMessage
 from sqlalchemy import select
 from api import billing, identity
-from api.schema import Subscription, Account, Reminder, now
+from api.schema import Subscription, Account, Reminder, now, PlanChange
 from services.inr_report import money
 
 
@@ -32,11 +32,16 @@ def send_due(db):
         ):
             db.rollback()
             continue
+        change = db.get(PlanChange, key)
+        if change and change.status != "scheduled":
+            db.rollback()
+            continue
+        renewal = change.target if change else s.terms
         msg = EmailMessage()
         msg["To"] = user.email
         msg["Subject"] = "Test renewal reminder / नवीनीकरण अनुस्मारक"
         msg.set_content(
-            f"Test subscription / परीक्षण सदस्यता: {s.terms['name']}\nPeriod ends / अवधि समाप्त: {s.until.date()} UTC\nRecurring price / आवर्ती मूल्य: {money(s.terms['amount'])}\nReview or cancel in Subscription. / सदस्यता में देखें या रद्द करें।"
+            f"Test subscription / परीक्षण सदस्यता: {renewal['name']}\nPeriod ends / अवधि समाप्त: {s.until.date()} UTC\nRecurring price / आवर्ती मूल्य: {money(renewal['amount'])}\nReview or cancel in Subscription. / सदस्यता में देखें या रद्द करें।"
         )
         db.add(Reminder(sub=key, due=s.until))
         db.flush()

@@ -23,7 +23,7 @@ export function proxy(request) {
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("Cache-Control", "private, no-store");
   if (
-    !["/", "/policies"].includes(request.nextUrl.pathname) ||
+    !["/", "/policies", "/demo"].includes(request.nextUrl.pathname) ||
     process.env.PORTAL_INDEX !== "yes"
   )
     response.headers.set("X-Robots-Tag", "noindex, nofollow");

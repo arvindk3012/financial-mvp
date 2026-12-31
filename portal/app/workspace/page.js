@@ -1,4 +1,5 @@
 "use client";
+import { Welcome, Referrals } from "../growth";
 import { Intelligence, Loan } from "../intelligence";
 import { Operations } from "../operations";
 import { useLanguage, localize } from "../language";
@@ -19,9 +20,9 @@ import {
 } from "lucide-react";
 import { api, Brand, inr, Bars, labels } from "../common";
 
-function NewReport({ onSave }) {
+function NewReport({ onSave, initial }) {
   const tx = useLanguage();
-  const [kind, setKind] = useState("ledger"),
+  const [kind, setKind] = useState(initial),
     [meta, setMeta] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -317,6 +318,7 @@ function Detail({ report, back }) {
 
 export default function Workspace() {
   const tx = useLanguage();
+  const [initial, choose] = useState("ledger");
   const [me, setMe] = useState(null),
     [reports, setReports] = useState([]),
     [tab, go] = useState("Overview"),
@@ -409,7 +411,12 @@ export default function Workspace() {
                 </div>
                 <h2>{me.business}</h2>
               </div>
-              <button onClick={() => show("New")}>
+              <button
+                onClick={() => {
+                  choose("ledger");
+                  show("New");
+                }}
+              >
                 <Plus /> {tx("New report", "नई रिपोर्ट")}{" "}
               </button>
             </div>
@@ -421,6 +428,7 @@ export default function Workspace() {
                 "Settings",
                 "Support & trials",
                 "Loan planner",
+                "Referrals",
                 ...(me.admin ? ["Admin"] : []),
               ].map((n) => (
                 <button
@@ -433,9 +441,20 @@ export default function Workspace() {
                 </button>
               ))}
             </div>
+            {tab === "Overview" && (
+              <Welcome
+                show={show}
+                startReport={(goal) => {
+                  choose(goal);
+                  show("New");
+                }}
+              />
+            )}
+            {tab === "Referrals" && <Referrals me={me} />}
             {tab === "Loan planner" && <Loan />}
             {tab === "New" && (
               <NewReport
+                initial={initial}
                 onSave={async (id) => {
                   await refresh();
                   await open(id);
@@ -453,6 +472,7 @@ export default function Workspace() {
                   {tx("Owner ·", "मालिक ·")} {me.email}
                 </p>
                 <small>ID · {me.id}</small>
+                <Referrals me={me} settings />
                 <form onSubmit={save}>
                   <label>
                     {" "}

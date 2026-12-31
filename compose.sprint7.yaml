@@ -28,6 +28,8 @@ services:
       DB_PORT: "5432"
       DB_PASSWORD: ${S7_PASSWORD}
       PORTAL_ORIGIN: http://localhost:3000
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       PORTAL_MAIL: mailpit
       PORTAL_ADMIN_IDS: ${PORTAL_ADMIN_IDS:-}
       PORTAL_AI: ${PORTAL_AI:-off}
@@ -65,6 +67,8 @@ services:
       <<: *settings
       PYTHONPATH: /srv
       PORTAL_MAIL: "off"
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
       PORTAL_AI: "off"
       PORTAL_AI_KEY: ""
       RAZORPAY_MODE: "off"
@@ -77,7 +81,7 @@ services:
       - sh
       - -ec
       - |
-        python -m unittest api.test_portal api.test_commerce api.test_operations api.test_security api.test_intelligence
+        python -m unittest api.test_portal api.test_commerce api.test_operations api.test_security api.test_intelligence api.test_growth
         python -m unittest discover -s tests
         python tests/routes41.py
         python tests/smoke_sprint4.py

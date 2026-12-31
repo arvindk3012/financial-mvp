@@ -18,7 +18,7 @@ from sqlalchemy.orm import object_session
 from api.schema import Account, Plan, Coupon, Subscription, Invoice, now
 from api.identity import verified
 from api import tax
-from api.schema import Trial
+from api.schema import Trial, PlanChange
 
 TERMINAL = {"cancelled", "expired", "completed", "rejected"}
 
@@ -65,12 +65,12 @@ def mode():
     )
 
 
-def provider(path, body=None):
+def provider(path, body=None, *, method=None):
     if mode() == "off":
         raise HTTPException(503, "Billing is disabled.")
     try:
         response = httpx.request(
-            "POST" if body is not None else "GET",
+            method or ("POST" if body is not None else "GET"),
             "https://api.razorpay.com/v1/" + path,
             auth=(os.environ["RAZORPAY_KEY_ID"], os.environ["RAZORPAY_KEY_SECRET"]),
             json=body,
@@ -280,8 +280,26 @@ def receive(db, body, signature):
         )
         if not row:
             raise HTTPException(404, "Unknown subscription.")
+        if event == "subscription.charged":
+            payment_id = data["payload"]["payment"]["entity"]["id"]
+            previous = db.scalar(
+                select(Invoice.sub).where(Invoice.payment == payment_id)
+            )
+            if previous:
+                if previous != row.id:
+                    raise HTTPException(409, "Unexpected payment reference.")
+                return {"duplicate": True}
         t = row.terms
-        if t["mode"] != mode() or obj["plan_id"] != row.plan_id:
+        pending = db.get(PlanChange, row.id)
+        switching = bool(
+            pending
+            and pending.provider_plan
+            and pending.provider_plan == obj["plan_id"]
+            and pending.status in ("review", "scheduled")
+        )
+        if switching:
+            t = pending.target
+        if t["mode"] != mode() or (obj["plan_id"] != row.plan_id and not switching):
             raise HTTPException(409, "Subscription mismatch.")
         stamp = int(data["created_at"])
         if event == "subscription.charged":
@@ -293,9 +311,13 @@ def receive(db, body, signature):
                 or not p["id"]
             ):
                 raise HTTPException(409, "Charge mismatch.")
-            if db.scalar(select(Invoice.id).where(Invoice.payment == p["id"])):
-                return {"duplicate": True}
             until = datetime.fromtimestamp(int(obj["current_end"]), timezone.utc)
+            if switching:
+                if until <= pending.effective or (row.until and until <= row.until):
+                    raise HTTPException(409, "Invalid renewal window.")
+                row.terms = t
+                row.plan_id = pending.provider_plan
+                db.delete(pending)
             buyer = db.get(Account, row.owner)
             invoice = Invoice(
                 sub=row.id,
@@ -361,3 +383,76 @@ def invoice_pdf(invoice):
         tax.worksheet(doc, d, invoice, money)
     doc.save()
     return buf.getvalue()
+
+
+def change_info(db, uid):
+    s = subscription(db, uid)
+    if (
+        not s
+        or s.status != "active"
+        or not s.until
+        or s.until <= now()
+        or s.terms["mode"] != "test"
+        or mode() != "test"
+    ):
+        return None
+    plan = db.get(PlanChange, s.id)
+    return dict(
+        effective=s.until,
+        status=plan.status if plan else "available",
+        target=plan.target if plan else None,
+    )
+
+
+def change(db, user, choice):
+    db.refresh(user, with_for_update=True)
+    latest = subscription(db, user.id)
+    if not latest or not verified(user):
+        raise HTTPException(403, "Verified active subscription required.")
+    db.refresh(latest, with_for_update=True)
+    info = change_info(db, user.id)
+    if not info or info["status"] != "available":
+        raise HTTPException(409, "Plan change unavailable.")
+    target = terms(db, choice)
+    if (
+        target["period"] != latest.terms["period"]
+        or target["code"] == latest.terms["code"]
+        or target["quote"] != choice.quote
+    ):
+        raise HTTPException(409, "Review the new price and billing period.")
+    row = PlanChange(
+        sub=latest.id, status="review", target=target, effective=latest.until
+    )
+    db.add(row)
+    db.commit()
+    try:
+        plan = provider(
+            "plans",
+            dict(
+                period=target["period"],
+                interval=1,
+                item=dict(name=target["name"], currency="INR", amount=target["amount"]),
+                notes={"portal": latest.id},
+            ),
+        )
+        if not re.fullmatch(r"plan_[a-zA-Z0-9]+", plan["id"]):
+            raise ValueError
+        db.refresh(latest, with_for_update=True)
+        if latest.status != "active" or latest.until != row.effective:
+            raise ValueError
+        row.provider_plan = plan["id"]
+        result = provider(
+            "subscriptions/" + latest.remote,
+            dict(plan_id=plan["id"], schedule_change_at="cycle_end", customer_notify=1),
+            method="PATCH",
+        )
+        if result["id"] != latest.remote or result["has_scheduled_changes"] is not True:
+            raise ValueError
+        row.status = "scheduled"
+        db.commit()
+        return {"ok": True}
+    except (ValueError, TypeError, KeyError, HTTPException):
+        db.commit()
+        raise HTTPException(
+            502, "Change not confirmed. Contact support before retrying."
+        ) from None

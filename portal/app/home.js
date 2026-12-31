@@ -53,20 +53,20 @@ export default function Home() {
           <div>
             <div className="kicker">
               {tx(
-                "INR REPORTING FOR SMALL BUSINESSES",
+                "FINANCIAL ANALYZER PRO · FOR SMALL BUSINESSES",
                 "छोटे व्यवसायों के लिए रुपये में रिपोर्ट",
               )}
             </div>
             <h1>
               {" "}
-              {tx("Know your numbers.", "जानें आपका")} <br />{" "}
-              {tx("See your", "व्यवसाय कहाँ")}{" "}
-              <em>{tx("profit.", "कमाता है।")}</em>
+              {tx("From spreadsheet", "अपनी शीट से")} <br />{" "}
+              {tx("to a clearer", "समझें अपना")}{" "}
+              <em>{tx("margin.", "मुनाफ़ा।")}</em>
             </h1>
             <p className="lead">
               {" "}
               {tx(
-                "Upload an Excel or CSV file to compare sales, costs and cash flow. Explore each month, then share a PDF or Excel report.",
+                "Compare profit and cash flow in rupees. Ask questions about your monthly numbers and share PDF or Excel reports in a few steps.",
                 "अपनी शीट से लाभ, खर्च और नकदी प्रवाह समझें। महीने या उत्पाद के अनुसार आँकड़े देखें और रिपोर्ट साझा करें।",
               )}{" "}
             </p>
@@ -75,10 +75,10 @@ export default function Home() {
                 {" "}
                 {tx("Create a workspace", "कार्यक्षेत्र बनाएँ")} <ArrowRight />
               </a>
-              <a className="btn ghost" href="#sample">
-                {" "}
-                {tx("Explore sample", "नमूना देखें")}{" "}
+              <a className="btn ghost" href="/demo">
+                {tx("Try live demo", "डेमो देखें")}
               </a>
+              <a href="#sample"> {tx("Explore sample", "नमूना देखें")} </a>
             </div>
             <p className="note">
               {" "}

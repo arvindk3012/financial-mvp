@@ -1,11 +1,17 @@
 "use client";
 import { useLanguage } from "./language";
 
-import { useState } from "react";
+import { GoogleButton } from "./growth";
+import { useState, useEffect } from "react";
 import { ArrowRight } from "lucide-react";
 import { Brand, api } from "./common";
 export default function Account({ signup = false }) {
   const tx = useLanguage();
+  const [referral, setRef] = useState("");
+  useEffect(() => {
+    const ref = new URLSearchParams(location.search).get("ref");
+    if (ref && /^[A-Za-z0-9_-]{20}$/.test(ref)) setRef(ref);
+  }, []);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit(event) {
@@ -43,7 +49,17 @@ export default function Account({ signup = false }) {
                 "रिपोर्ट देखने के लिए साइन इन करें।",
               )}
         </p>
+        <GoogleButton referral={referral} />
         <form onSubmit={submit}>
+          {signup && <input type="hidden" name="referral" value={referral} />}
+          {referral && (
+            <small>
+              {tx(
+                "Invitation applied. The inviter may earn a pilot reward.",
+                "निमंत्रण लागू है। भेजने वाले को परीक्षण पुरस्कार मिल सकता है।",
+              )}
+            </small>
+          )}
           {signup && (
             <label>
               {" "}
@@ -98,7 +114,11 @@ export default function Account({ signup = false }) {
           <a href="/access">{tx("Forgot password?", "पासवर्ड भूल गए?")}</a>
         )}
       </article>
-      <a href={signup ? "/login" : "/signup"}>
+      <a
+        href={
+          (signup ? "/login" : "/signup") + (referral ? "?ref=" + referral : "")
+        }
+      >
         {signup
           ? tx("Already registered? Sign in", "खाता है? साइन इन करें")
           : tx("New here? Create an account", "नए हैं? खाता बनाएँ")}

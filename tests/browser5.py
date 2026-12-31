@@ -29,6 +29,11 @@ with sync_playwright() as browser:
     assert page.locator(".preview strong").inner_text() == "₹10,000"
     page.locator(".periods button").first.click()
     page.get_by_text("₹26,500", exact=True).first.wait_for()
+    page.get_by_text("Try live demo", exact=True).click()
+    page.get_by_role("button", name="Bank cash flow").click()
+    page.get_by_text("₹33,000", exact=True).wait_for()
+    page.locator('input[type="range"]').fill("10")
+    page.get_by_text("₹35,200", exact=True).wait_for()
     page.get_by_text("Create a workspace", exact=True).click()
     email = uuid4().hex + "@example.com"
     password = uuid4().hex
@@ -37,6 +42,12 @@ with sync_playwright() as browser:
     page.get_by_label("Password").fill(password)
     page.get_by_role("button", name="Create account").click()
     page.get_by_text("Pilot business", exact=True).wait_for()
+    page.get_by_text("Compare sales and costs", exact=True).click()
+    page.get_by_text("Finish setup", exact=True).click()
+    page.get_by_text("Statement or ledger", exact=True).wait_for()
+    page.get_by_role("button", name="Overview").click()
+    page.get_by_role("button", name="Referrals").click()
+    page.get_by_text("Verify your email to invite others.", exact=True).wait_for()
     for kind, title, profit in [
         ("ledger", "Profit & loss", "₹26,500"),
         ("bank", "Bank cash flow", "₹33,000"),

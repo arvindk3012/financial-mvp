@@ -17,7 +17,7 @@ server {
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Host $host;
     proxy_set_header X-Middleware-Subrequest "";
-    location ~ ^/api/(login|register|forgot|verification|access)(/|$) {
+    location ~ ^/api/(login|register|forgot|verification|access|google)(/|$) {
         limit_req zone=identity burst=10 nodelay;
         proxy_pass http://api:8000;
     }

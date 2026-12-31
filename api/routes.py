@@ -71,6 +71,7 @@ def install(app, session, owner, origin, throttle):
         return dict(
             mode=pay.mode(),
             plans=db.scalars(select(Plan).where(Plan.active)).all(),
+            change=pay.change_info(db, user.id),
             subscription=pay.public_sub(pay.subscription(db, user.id)),
             invoices=[
                 dict(
@@ -87,6 +88,10 @@ def install(app, session, owner, origin, throttle):
     def quote(data: pay.Choice, user=Depends(owner), db=Depends(session)):
         throttle("quote:" + user.id)
         return pay.terms(db, data)
+
+    @app.post("/api/change-plan")
+    def change_plan(data: pay.Choice, user=Depends(owner), db=Depends(session)):
+        return pay.change(db, user, data)
 
     @app.post("/api/checkout")
     def checkout(data: pay.Choice, user=Depends(owner), db=Depends(session)):

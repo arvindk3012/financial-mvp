@@ -191,6 +191,51 @@ class AIAllowance(Portal):
     allowance = Column(Integer, nullable=False)
 
 
+class Welcome(Portal):
+    __tablename__ = "portal_welcome"
+    owner = Column(String(36), ForeignKey("portal_accounts.id"), primary_key=True)
+    goal = Column(String(16), nullable=False, default="")
+    finished = Column(Boolean, nullable=False, default=False)
+    referrer = Column(String(36), ForeignKey("portal_accounts.id"), index=True)
+    commission = Column(Integer, nullable=False, default=0)
+
+
+class Partner(Portal):
+    __tablename__ = "portal_partners"
+    owner = Column(String(36), ForeignKey("portal_accounts.id"), primary_key=True)
+    code = Column(String(32), nullable=False, unique=True)
+    status = Column(String(16), nullable=False, default="referral")
+    percent = Column(Integer, nullable=False, default=0)
+
+
+class GoogleLink(Portal):
+    __tablename__ = "portal_google_links"
+    subject = Column(String(255), primary_key=True)
+    owner = Column(
+        String(36), ForeignKey("portal_accounts.id"), nullable=False, unique=True
+    )
+
+
+class GoogleFlow(Portal):
+    __tablename__ = "portal_google_flows"
+    state = Column(String(64), primary_key=True)
+    cookie = Column(String(64), nullable=False)
+    nonce = Column(String(64), nullable=False)
+    verifier = Column(String(100), nullable=False)
+    referral = Column(String(32), nullable=False)
+    session = Column(String(64))
+    expires = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class PlanChange(Portal):
+    __tablename__ = "portal_plan_changes"
+    sub = Column(String(36), ForeignKey("portal_subscriptions.id"), primary_key=True)
+    target = Column(JSON, nullable=False)
+    effective = Column(DateTime(timezone=True), nullable=False)
+    provider_plan = Column(String(80))
+    status = Column(String(16), nullable=False)
+
+
 if __name__ == "__main__":
     from database.connection import db_connection
 

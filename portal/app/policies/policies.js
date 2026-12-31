@@ -10,6 +10,12 @@ export default function Policies() {
       <article id="privacy">
         <p>
           {t(
+            "Optional Google sign-in uses your verified email and Google account identifier. We save onboarding preferences and referral attribution. Inviting accounts see aggregate signups and simulated rewards. No affiliate payouts are made.",
+            "वैकल्पिक Google प्रवेश में सत्यापित ईमेल और खाता पहचान उपयोग होती है। सेटअप और रेफरल संबंध सहेजे जाते हैं। आमंत्रक कुल पंजीकरण और परीक्षण पुरस्कार देखते हैं। वास्तविक कमीशन भुगतान नहीं होता।",
+          )}
+        </p>
+        <p>
+          {t(
             "The local assistant uses saved totals. If enabled and selected, OpenAI receives your question and aggregate report figures for one request. Avoid personal data. The portal stores usage counts, model, token totals and estimated costs, without saving chat text or loan scenarios.",
             "स्थानीय सहायक सहेजे गए आँकड़े उपयोग करता है। अनुमति देने पर OpenAI को एक बार प्रश्न और कुल आँकड़े भेजे जाते हैं। व्यक्तिगत जानकारी न दें। पोर्टल उपयोग, मॉडल, टोकन और अनुमानित लागत सहेजता है। चैट और ऋण गणना सहेजी नहीं जाती।",
           )}

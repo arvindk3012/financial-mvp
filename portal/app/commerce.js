@@ -1,4 +1,5 @@
 "use client";
+import { Change, GrowthAdmin } from "./growth";
 import { AIAdmin } from "./intelligence";
 import { useState } from "react";
 import { api, inr } from "./common";
@@ -136,6 +137,7 @@ export function Billing({ me }) {
         </button>
         {notice}
       </article>
+      <Change data={data} run={run} busy={busy} />
       {available &&
         data?.plans.map((p) => (
           <article key={p.code}>
@@ -344,6 +346,7 @@ export function Admin({ me }) {
   return (
     <div className="commerce">
       {notice}
+      <GrowthAdmin me={me} />
       <Operations admin />
       <AIAdmin />
       <p>

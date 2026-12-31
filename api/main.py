@@ -29,7 +29,7 @@ from sqlalchemy.exc import IntegrityError
 
 from database.connection import db_connection
 from api.schema import Account, Login, Report, now
-from api import identity, billing, routes, advisor
+from api import identity, billing, routes, advisor, growth, google_login
 from api.analysis import analyze, export_data, read, LIMIT
 
 DEPLOYED = os.getenv("PORTAL_ENV") == "production"
@@ -140,7 +140,7 @@ def summary(user):
         mail=identity.mail_enabled(),
         plan=terms["name"] if terms else "Pilot",
         used=count,
-        limit=terms["quota"] if terms else QUOTA,
+        limit=(terms["quota"] if terms else QUOTA) + growth.bonus(user),
     )
 
 
@@ -168,7 +168,7 @@ class Business(BaseModel):
 
 
 class Registration(Business, Credentials):
-    pass
+    referral: str = Field(default="", max_length=32)
 
 
 def throttle(email):
@@ -237,6 +237,7 @@ def register(
         raise HTTPException(
             409, "Account unavailable. Try signing in instead."
         ) from None
+    growth.welcome(db, user, data.referral)
     result = start(db, user, response)
     identity.issue(db, user, "verify", ORIGIN, request.headers.get("x-language"))
     return result
@@ -383,3 +384,6 @@ def download(fmt: Literal["pdf", "xlsx"], row=Depends(owned_report)):
 
 routes.install(app, db_session, owner, ORIGIN, throttle)
 advisor.install(app, db_session, owner, owned_report, throttle)
+
+growth.install(app, db_session, owner, ORIGIN)
+google_login.install(app, db_session, ORIGIN, COOKIE, start, growth.welcome)

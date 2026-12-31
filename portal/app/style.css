@@ -910,3 +910,28 @@ article,
 .insight .answer p {
   white-space: pre-wrap;
 }
+.welcome {
+  background: linear-gradient(116deg, #172044, #353584);
+  color: white;
+}
+.welcome :is(small, p, a) {
+  color: #d7fff6;
+}
+.welcome .actions button:not(.ghost) {
+  background: var(--mint);
+  color: #172044;
+}
+.welcome .ghost {
+  padding: 7px 11px;
+}
+.google {
+  width: 100%;
+  margin: 14px 0;
+}
+.insight input[type="range"] {
+  padding: 0;
+  accent-color: var(--teal);
+}
+.insight form.actions input[type="number"] {
+  max-width: 115px;
+}
