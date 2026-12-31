@@ -1,3 +1,5 @@
+"use client";
+import { useLanguage, localize } from "./language";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
 
 export function Brand() {
@@ -28,6 +30,7 @@ export async function api(path, body, method) {
     cache: "no-store",
     headers: {
       "X-Portal": "1",
+      "X-Language": document.documentElement.lang,
       ...(form ? {} : { "Content-Type": "application/json" }),
     },
     body: form ? body : JSON.stringify(body),
@@ -47,13 +50,14 @@ export async function api(path, body, method) {
 }
 
 export function Bars({ months, bank = false }) {
+  const tx = useLanguage();
   const rows = Object.entries(months).sort();
   const max = rows.reduce((m, [, v]) => Math.max(m, v[0], v[1]), 1);
   return (
     <div className="plot">
       <div className="legend">
-        <span>{labels(bank)[0]}</span>
-        <span>{labels(bank)[1]}</span>
+        <span>{localize(tx, labels(bank)[0])}</span>
+        <span>{localize(tx, labels(bank)[1])}</span>
       </div>
       <div className="scroll">
         <div className="bars">

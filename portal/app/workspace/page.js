@@ -1,4 +1,7 @@
 "use client";
+import { useLanguage, localize } from "../language";
+import { Admin, Billing, Verification } from "../commerce";
+
 import { useState, useEffect } from "react";
 import {
   Plus,
@@ -12,6 +15,7 @@ import {
 import { api, Brand, inr, Bars, labels } from "../common";
 
 function NewReport({ onSave }) {
+  const tx = useLanguage();
   const [kind, setKind] = useState("ledger"),
     [meta, setMeta] = useState(null),
     [busy, setBusy] = useState(false),
@@ -61,7 +65,7 @@ function NewReport({ onSave }) {
   }
   return (
     <article>
-      <h2>New report</h2>
+      <h2>{tx("New report", "नई रिपोर्ट")}</h2>
       <form onSubmit={submit}>
         <div className="actions">
           {["ledger", "bank"].map((k) => (
@@ -72,22 +76,32 @@ function NewReport({ onSave }) {
               key={k}
               onClick={() => setKind(k)}
             >
-              {k === "bank" ? "Bank cash flow" : "Profit & loss"}
+              {k === "bank"
+                ? tx("Bank cash flow", "बैंक नकदी प्रवाह")
+                : tx("Profit & loss", "लाभ और हानि")}
             </button>
           ))}
         </div>
         <div className="split">
           <p>
             {bank
-              ? "One INR account with separate debit and credit fields."
-              : "One INR ledger with positive costs and no subtotal rows."}
+              ? tx(
+                  "One INR account with separate debit and credit fields.",
+                  "एक रुपये का खाता, डेबिट और क्रेडिट के अलग कॉलम।",
+                )
+              : tx(
+                  "One INR ledger with positive costs and no subtotal rows.",
+                  "रुपये में एक बहीखाता। लागत धनात्मक रखें और उप-योग हटाएँ।",
+                )}
           </p>
           <a href={bank ? "/bank.csv" : "/ledger.csv"} download>
-            Sample CSV
+            {" "}
+            {tx("Sample CSV", "नमूना CSV")}{" "}
           </a>
         </div>
         <label>
-          Statement or ledger
+          {" "}
+          {tx("Statement or ledger", "विवरण या बहीखाता")}{" "}
           <input
             type="file"
             name="file"
@@ -98,27 +112,33 @@ function NewReport({ onSave }) {
           />
         </label>
         <small>
-          CSV or XLSX · First sheet · 5 MB · 10,000 rows. Use synthetic data.
+          {" "}
+          {tx(
+            "CSV or XLSX · First sheet · 5 MB · 10,000 rows. Use synthetic data.",
+            "CSV या XLSX · पहली शीट · 5 MB · 10,000 पंक्तियाँ। काल्पनिक डेटा लें।",
+          )}{" "}
         </small>
         {meta && (
           <div key={kind + meta.digest}>
             <p className="inline">
               <CheckCircle2 />
-              {meta.rows} rows across {meta.columns.length} columns
+              {meta.rows} {tx("rows across", "पंक्तियाँ और")} {meta.columns.length}{" "}
+              {tx("columns", "कॉलम")}
             </p>
             <label>
-              Report title
+              {" "}
+              {tx("Report title", "रिपोर्ट का शीर्षक")}{" "}
               <input
                 name="title"
                 required
                 maxLength={100}
-                placeholder="e.g. March review"
+                placeholder={tx("e.g. March review", "जैसे मार्च की समीक्षा")}
               />
             </label>
             <div className="fields">
               {names.map((n) => (
                 <label key={n}>
-                  {n}
+                  {localize(tx, n)}
                   <select
                     name="column"
                     required
@@ -128,7 +148,7 @@ function NewReport({ onSave }) {
                       ) || ""
                     }
                   >
-                    <option value="">Choose column</option>
+                    <option value="">{tx("Choose column", "कॉलम चुनें")}</option>
                     {meta.columns.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
@@ -137,7 +157,8 @@ function NewReport({ onSave }) {
               ))}
             </div>
             <label>
-              Date format
+              {" "}
+              {tx("Date format", "तारीख का प्रारूप")}{" "}
               <select name="pattern" defaultValue={bank ? "DMY" : "ISO"}>
                 <option value="ISO">YYYY-MM-DD</option>
                 <option value="DMY">DD/MM/YYYY</option>
@@ -147,21 +168,28 @@ function NewReport({ onSave }) {
             </label>
             {!!meta.duplicates && (
               <label className="inline">
-                <input required type="checkbox" name="accept_repeats" />I
-                checked the {meta.duplicates} exact repeats in the file and want
-                to include them.
+                <input required type="checkbox" name="accept_repeats" />
+                {tx("I checked the", "मैंने जाँची गई")} {meta.duplicates}{" "}
+                {tx(
+                  "exact repeats in the file and want to include them.",
+                  "दोहराई गई पंक्तियाँ शामिल करने का निर्णय लिया है।",
+                )}
               </label>
             )}
             <label className="inline">
-              <input required type="checkbox" />I checked the source and column
-              mapping.
+              <input required type="checkbox" />
+              {tx(
+                "I checked the source and column mapping.",
+                "मैंने स्रोत और कॉलम की जाँच कर ली है।",
+              )}{" "}
             </label>
             <button disabled={busy}>
-              Generate report <ArrowRight />
+              {" "}
+              {tx("Generate report", "रिपोर्ट बनाएँ")} <ArrowRight />
             </button>
           </div>
         )}
-        {busy && <p role="status">Processing…</p>}
+        {busy && <p role="status">{tx("Processing…", "प्रक्रिया जारी है…")}</p>}
         {error && <p role="alert">{error}</p>}
       </form>
     </article>
@@ -169,18 +197,19 @@ function NewReport({ onSave }) {
 }
 
 function Breakdown({ name, rows, bank }) {
+  const tx = useLanguage();
   return (
     <article>
-      <h3>{name}</h3>
+      <h3>{localize(tx, name)}</h3>
       <div className="tablewrap">
         <table>
           <thead>
             <tr>
-              <th>{name}</th>
+              <th>{localize(tx, name)}</th>
               {labels(bank).map((t) => (
-                <th key={t}>{t}</th>
+                <th key={t}>{localize(tx, t)}</th>
               ))}
-              {!bank && <th>Margin</th>}
+              {!bank && <th>{tx("Margin", "मार्जिन")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -201,19 +230,20 @@ function Breakdown({ name, rows, bank }) {
 }
 
 function Detail({ report, back }) {
+  const tx = useLanguage();
   const { id, title, kind, data } = report,
     bank = kind === "bank";
   return (
     <>
       <button className="ghost" onClick={back}>
-        <ArrowLeft />
-        All reports
+        <ArrowLeft /> {tx("All reports", "सभी रिपोर्ट")}{" "}
       </button>
       <div className="split">
         <div>
           <h2>{title}</h2>
           <p>
-            {data.rows} rows · {data.duplicates} repeats · {data.brand.name}
+            {data.rows} {tx("rows", "पंक्तियाँ")} · {data.duplicates}{" "}
+            {tx("repeats", "दोहराव")} · {data.brand.name}
           </p>
         </div>
         <div className="actions">
@@ -232,25 +262,39 @@ function Detail({ report, back }) {
       <div className="grid">
         {labels(bank).map((l, i) => (
           <article key={l}>
-            <small>{l}</small>
+            <small>{localize(tx, l)}</small>
             <h3>{inr(data.total[i])}</h3>
           </article>
         ))}
       </div>
       <article>
         <div className="split">
-          <h3>Monthly movement</h3>
-          {!bank && <span className="pill">{data.total[3]} margin</span>}
+          <h3>{tx("Monthly movement", "मासिक बदलाव")}</h3>
+          {!bank && (
+            <span className="pill">
+              {data.total[3]} {tx("margin", "मार्जिन")}
+            </span>
+          )}
         </div>
         <Bars months={data.months} bank={bank} />
         <p>
           {bank
-            ? "Includes transfers. Categories are estimated from transaction descriptions."
-            : "Profit includes only supplied costs. PDF shows monthly totals. Excel includes product detail."}
+            ? tx(
+                "Includes transfers. Categories are estimated from transaction descriptions.",
+                "स्थानांतरण शामिल हैं। श्रेणी का अनुमान विवरण से लगाया गया है।",
+              )
+            : tx(
+                "Profit includes only supplied costs. PDF shows monthly totals. Excel includes product detail.",
+                "लाभ में केवल दी गई लागत शामिल है। PDF में मासिक कुल और Excel में उत्पाद विवरण है।",
+              )}
         </p>
         {!!data.alerts.length && (
           <p>
-            Costs rose at least 25% over the previous month in{" "}
+            {" "}
+            {tx(
+              "Costs rose at least 25% over the previous month in",
+              "पिछले महीने से कम से कम 25% लागत बढ़ी",
+            )}{" "}
             {data.alerts.join(", ")}.
           </p>
         )}
@@ -266,6 +310,7 @@ function Detail({ report, back }) {
 }
 
 export default function Workspace() {
+  const tx = useLanguage();
   const [me, setMe] = useState(null),
     [reports, setReports] = useState([]),
     [tab, go] = useState("Overview"),
@@ -312,7 +357,10 @@ export default function Workspace() {
         await api("me", Object.fromEntries(new FormData(e.target)), "PATCH"),
       );
       setMessage(
-        "Saved. Existing reports retain their original business name.",
+        tx(
+          "Saved. Existing reports retain their original business name.",
+          "सहेजा गया। पुरानी रिपोर्ट में मूल नाम रहेगा।",
+        ),
       );
     } catch (e) {
       fail(e);
@@ -324,7 +372,7 @@ export default function Workspace() {
         <nav>
           <Brand />
           <div className="actions">
-            <a href="/#help">Help</a>
+            <a href="/#help">{tx("Help", "सहायता")}</a>
             <button
               className="ghost"
               onClick={async () => {
@@ -336,39 +384,45 @@ export default function Workspace() {
                 }
               }}
             >
-              <LogOut />
-              Sign out
+              <LogOut /> {tx("Sign out", "साइन आउट")}{" "}
             </button>
           </div>
         </nav>
       </header>
       <main className="workspace">
         {error && <p role="alert">{error}</p>}
-        {!me && !error && <p>Loading workspace…</p>}
+        {!me && !error && (
+          <p>{tx("Loading workspace…", "कार्यक्षेत्र खुल रहा है…")}</p>
+        )}
         {me && (
           <>
             <div className="split">
               <div>
-                <div className="kicker">BUSINESS WORKSPACE</div>
+                <div className="kicker">
+                  {tx("BUSINESS WORKSPACE", "व्यावसायिक कार्यक्षेत्र")}
+                </div>
                 <h2>{me.business}</h2>
               </div>
               <button onClick={() => show("New")}>
-                <Plus />
-                New report
+                <Plus /> {tx("New report", "नई रिपोर्ट")}{" "}
               </button>
             </div>
             <div className="tabs">
-              {["Overview", "Report history", "Subscription", "Settings"].map(
-                (n) => (
-                  <button
-                    className={tab === n ? "active" : ""}
-                    key={n}
-                    onClick={() => show(n)}
-                  >
-                    {n}
-                  </button>
-                ),
-              )}
+              {[
+                "Overview",
+                "Report history",
+                "Subscription",
+                "Settings",
+                ...(me.admin ? ["Admin"] : []),
+              ].map((n) => (
+                <button
+                  className={tab === n ? "active" : ""}
+                  key={n}
+                  onClick={() => show(n)}
+                >
+                  {localize(tx, n)}
+                </button>
+              ))}
             </div>
             {tab === "New" && (
               <NewReport
@@ -383,11 +437,15 @@ export default function Workspace() {
             )}
             {tab === "Settings" && (
               <article>
-                <h2>Business settings</h2>
-                <p>Owner · {me.email}</p>
+                <h2>{tx("Business settings", "व्यवसाय सेटिंग")}</h2>
+                <p>
+                  {tx("Owner ·", "मालिक ·")} {me.email}
+                </p>
+                <small>ID · {me.id}</small>
                 <form onSubmit={save}>
                   <label>
-                    Business name
+                    {" "}
+                    {tx("Business name", "व्यवसाय का नाम")}{" "}
                     <input
                       name="business"
                       defaultValue={me.business}
@@ -396,32 +454,23 @@ export default function Workspace() {
                       pattern="[ -~]+"
                     />
                   </label>
-                  <button>Save changes</button>
+                  <button>{tx("Save changes", "बदलाव सहेजें")}</button>
                   {message && <p role="status">{message}</p>}
                 </form>
               </article>
             )}
-            {tab === "Subscription" && (
-              <article>
-                <h2>Free pilot</h2>
-                <p>₹0 / month · No payment method required</p>
-                <progress max={me.limit} value={me.used} />
-                <p>
-                  {me.used} of {me.limit} monthly reports used. The allowance
-                  resets at the start of each month in UTC. Downloads and
-                  identical reports do not count.
-                </p>
-              </article>
-            )}
+            <Verification me={me} />
+            {tab === "Subscription" && <Billing me={me} />}
+            {tab === "Admin" && me.admin && <Admin me={me} />}
             {tab === "Overview" && (
               <div className="grid">
                 {[
                   ["Saved reports", reports.length],
-                  ["Reports left this month", me.limit - me.used],
+                  ["Reports left this month", Math.max(0, me.limit - me.used)],
                   ["Subscription", me.plan],
                 ].map(([k, v]) => (
                   <article key={k}>
-                    <small>{k}</small>
+                    <small>{localize(tx, k)}</small>
                     <h3>{v}</h3>
                   </article>
                 ))}
@@ -430,22 +479,31 @@ export default function Workspace() {
             {["Overview", "Report history"].includes(tab) && (
               <article>
                 <h3>
-                  {tab === "Overview" ? "Recent reports" : "Report history"}
+                  {tab === "Overview"
+                    ? tx("Recent reports", "हाल की रिपोर्ट")
+                    : tx("Report history", "रिपोर्ट इतिहास")}
                 </h3>
                 {!reports.length ? (
                   <div className="empty">
                     <FileSpreadsheet size={38} />
-                    <h3>Start with a sample file</h3>
+                    <h3>
+                      {tx("Start with a sample file", "नमूना फ़ाइल से शुरू करें")}
+                    </h3>
                     <p>
-                      Use a sample ledger to check sales and costs, or a sample
-                      bank statement to review cash flow.
+                      {" "}
+                      {tx(
+                        "Use a sample ledger to check sales and costs, or a sample bank statement to review cash flow.",
+                        "बिक्री और लागत के लिए नमूना बहीखाता या नकदी प्रवाह के लिए बैंक विवरण लें।",
+                      )}{" "}
                     </p>
                     <div className="actions">
                       <a href="/ledger.csv" download>
-                        Ledger CSV
+                        {" "}
+                        {tx("Ledger CSV", "बहीखाता CSV")}{" "}
                       </a>
                       <a href="/bank.csv" download>
-                        Bank CSV
+                        {" "}
+                        {tx("Bank CSV", "बैंक CSV")}{" "}
                       </a>
                     </div>
                   </div>
@@ -462,15 +520,17 @@ export default function Workspace() {
                           {r.title}
                           <small>
                             {r.kind === "ledger"
-                              ? "Profit & loss"
-                              : "Bank cash flow"}{" "}
+                              ? tx("Profit & loss", "लाभ और हानि")
+                              : tx("Bank cash flow", "बैंक नकदी प्रवाह")}{" "}
                             · {new Date(r.created).toLocaleDateString("en-IN")}
                           </small>
                         </span>
                         <span>
                           {inr(r.total[2])}
                           <small>
-                            {r.kind === "ledger" ? "Profit" : "Net movement"}
+                            {r.kind === "ledger"
+                              ? tx("Profit", "लाभ")
+                              : tx("Net movement", "शुद्ध बदलाव")}
                           </small>
                         </span>
                         <ArrowRight />

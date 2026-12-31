@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 from sqlalchemy import (
+    Boolean,
     Column,
     String,
     DateTime,
@@ -58,6 +59,67 @@ class Report(Portal):
         UniqueConstraint("owner", "source"),
         Index("portal_history", "owner", "created"),
     )
+
+
+class Identity(Portal):
+    __tablename__ = "portal_identities"
+    owner = Column(String(36), ForeignKey("portal_accounts.id"), primary_key=True)
+    verified = Column(DateTime(timezone=True))
+    blocked = Column(Boolean, nullable=False, default=False)
+
+
+class Challenge(Portal):
+    __tablename__ = "portal_challenges"
+    owner = Column(String(36), ForeignKey("portal_accounts.id"), primary_key=True)
+    kind = Column(String(10), primary_key=True)
+    digest = Column(String(64), unique=True, nullable=False)
+    expires = Column(DateTime(timezone=True), nullable=False)
+
+
+class Plan(Portal):
+    __tablename__ = "portal_plans"
+    code = Column(String(32), primary_key=True)
+    name = Column(String(50), nullable=False)
+    period = Column(String(10), nullable=False)
+    amount = Column(Integer, nullable=False)
+    quota = Column(Integer, nullable=False)
+    active = Column(Boolean, nullable=False)
+
+
+class Coupon(Portal):
+    __tablename__ = "portal_coupons"
+    code = Column(String(32), primary_key=True)
+    percent = Column(Integer, nullable=False)
+    plan = Column(String(32), ForeignKey("portal_plans.code"), nullable=False)
+    expires = Column(DateTime(timezone=True), nullable=False)
+    active = Column(Boolean, nullable=False)
+
+
+class Subscription(Portal):
+    __tablename__ = "portal_subscriptions"
+    id = Column(String(36), primary_key=True, default=uid)
+    owner = Column(
+        String(36), ForeignKey("portal_accounts.id"), index=True, nullable=False
+    )
+    remote = Column(String(80), unique=True)
+    plan_id = Column(String(80))
+    terms = Column(JSON, nullable=False)
+    status = Column(String(32), nullable=False)
+    checkout = Column(String(500))
+    until = Column(DateTime(timezone=True))
+    created = Column(DateTime(timezone=True), default=now, nullable=False)
+    event_time = Column(Integer, default=0, nullable=False)
+
+
+class Invoice(Portal):
+    __tablename__ = "portal_invoices"
+    id = Column(String(36), primary_key=True, default=uid)
+    sub = Column(
+        String(36), ForeignKey("portal_subscriptions.id"), nullable=False, index=True
+    )
+    payment = Column(String(80), unique=True, nullable=False)
+    issued = Column(DateTime(timezone=True), nullable=False)
+    details = Column(JSON, nullable=False)
 
 
 if __name__ == "__main__":

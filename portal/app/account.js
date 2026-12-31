@@ -1,8 +1,11 @@
 "use client";
+import { useLanguage } from "./language";
+
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Brand, api } from "./common";
 export default function Account({ signup = false }) {
+  const tx = useLanguage();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit(event) {
@@ -24,16 +27,27 @@ export default function Account({ signup = false }) {
     <main className="auth">
       <Brand />
       <article>
-        <h2>{signup ? "Create your workspace" : "Welcome back"}</h2>
+        <h2>
+          {signup
+            ? tx("Create your workspace", "कार्यक्षेत्र बनाएँ")
+            : tx("Welcome back", "फिर से स्वागत है")}
+        </h2>
         <p>
           {signup
-            ? "One owner and one business. Use a test account and synthetic data during this pilot."
-            : "Sign in to view your reports."}
+            ? tx(
+                "One owner and one business. Use a test account and synthetic data during this pilot.",
+                "एक मालिक और एक व्यवसाय। परीक्षण के लिए काल्पनिक डेटा का उपयोग करें।",
+              )
+            : tx(
+                "Sign in to view your reports.",
+                "रिपोर्ट देखने के लिए साइन इन करें।",
+              )}
         </p>
         <form onSubmit={submit}>
           {signup && (
             <label>
-              Business name
+              {" "}
+              {tx("Business name", "व्यवसाय का नाम")}{" "}
               <input
                 name="business"
                 required
@@ -45,11 +59,13 @@ export default function Account({ signup = false }) {
             </label>
           )}
           <label>
-            Email
+            {" "}
+            {tx("Email", "ईमेल")}{" "}
             <input name="email" required type="email" autoComplete="username" />
           </label>
           <label>
-            Password
+            {" "}
+            {tx("Password", "पासवर्ड")}{" "}
             <input
               name="password"
               required
@@ -61,19 +77,31 @@ export default function Account({ signup = false }) {
           </label>
           {signup && (
             <small>
-              At least 12 characters, up to 72 bytes. Email recovery is
-              unavailable during this pilot.
+              {" "}
+              {tx(
+                "At least 12 characters, up to 72 bytes.",
+                "कम से कम 12 अक्षर, अधिकतम 72 बाइट।",
+              )}{" "}
             </small>
           )}
           {error && <p role="alert">{error}</p>}
           <button disabled={busy}>
-            {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}{" "}
+            {busy
+              ? tx("Please wait…", "कृपया प्रतीक्षा करें…")
+              : signup
+                ? tx("Create account", "खाता बनाएँ")
+                : tx("Sign in", "साइन इन करें")}{" "}
             <ArrowRight />
           </button>
         </form>
+        {!signup && (
+          <a href="/access">{tx("Forgot password?", "पासवर्ड भूल गए?")}</a>
+        )}
       </article>
       <a href={signup ? "/login" : "/signup"}>
-        {signup ? "Already registered? Sign in" : "New here? Create an account"}
+        {signup
+          ? tx("Already registered? Sign in", "खाता है? साइन इन करें")
+          : tx("New here? Create an account", "नए हैं? खाता बनाएँ")}
       </a>
     </main>
   );

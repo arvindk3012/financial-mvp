@@ -1,3 +1,5 @@
+"use client";
+import { useLanguage } from "./language";
 import {
   ArrowRight,
   ArrowDownToLine,
@@ -15,21 +17,23 @@ const months = {
   "2026-03": [22000, 12000],
 };
 export default function Home() {
+  const tx = useLanguage();
   return (
     <>
       <header>
         <nav>
           <Brand />
           <div className="links">
-            <a href="#features">Features</a>
-            <a href="#sample">Sample report</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#help">Help</a>
+            <a href="#features">{tx("Features", "सुविधाएँ")}</a>
+            <a href="#sample">{tx("Sample report", "नमूना रिपोर्ट")}</a>
+            <a href="#pricing">{tx("Pricing", "कीमतें")}</a>
+            <a href="#help">{tx("Help", "सहायता")}</a>
           </div>
           <div className="actions">
-            <a href="/login">Sign in</a>
+            <a href="/login">{tx("Sign in", "साइन इन करें")}</a>
             <a className="btn" href="/signup">
-              Start free <ArrowRight />
+              {" "}
+              {tx("Start free", "मुफ़्त शुरू करें")} <ArrowRight />
             </a>
           </div>
         </nav>
@@ -37,36 +41,54 @@ export default function Home() {
       <main>
         <section className="hero">
           <div>
-            <div className="kicker">INR REPORTING FOR SMALL BUSINESSES</div>
+            <div className="kicker">
+              {tx(
+                "INR REPORTING FOR SMALL BUSINESSES",
+                "छोटे व्यवसायों के लिए रुपये में रिपोर्ट",
+              )}
+            </div>
             <h1>
-              See where your
-              <br /> business <em>earns.</em>
+              {" "}
+              {tx("See where your", "जानें आपका")} <br />{" "}
+              {tx("business", "व्यवसाय कहाँ")} <em>{tx("earns.", "कमाता है।")}</em>
             </h1>
             <p className="lead">
-              Turn your spreadsheets into a clear picture of profit, spending
-              and cash flow. Check the numbers by month or product, then share
-              the report.
+              {" "}
+              {tx(
+                "Turn your spreadsheets into a clear picture of profit, spending and cash flow. Check the numbers by month or product, then share the report.",
+                "अपनी शीट से लाभ, खर्च और नकदी प्रवाह समझें। महीने या उत्पाद के अनुसार आँकड़े देखें और रिपोर्ट साझा करें।",
+              )}{" "}
             </p>
             <div className="actions">
               <a className="btn" href="/signup">
-                Create a workspace <ArrowRight />
+                {" "}
+                {tx("Create a workspace", "कार्यक्षेत्र बनाएँ")} <ArrowRight />
               </a>
               <a className="btn ghost" href="#sample">
-                Explore sample
+                {" "}
+                {tx("Explore sample", "नमूना देखें")}{" "}
               </a>
             </div>
             <p className="note">
-              10 reports a month during the pilot · No card required
+              {" "}
+              {tx(
+                "10 reports a month during the pilot · No card required",
+                "हर महीने 10 रिपोर्ट · कार्ड आवश्यक नहीं",
+              )}{" "}
             </p>
           </div>
           <article className="preview">
             <div className="split">
-              <b>Profit overview</b>
-              <small className="pill">Sample ledger</small>
+              <b>{tx("Profit overview", "लाभ का सारांश")}</b>
+              <small className="pill">
+                {tx("Sample ledger", "नमूना बहीखाता")}
+              </small>
             </div>
-            <p>Profit on supplied costs</p>
+            <p>{tx("Profit on supplied costs", "दी गई लागत के आधार पर लाभ")}</p>
             <strong>₹26,500</strong>
-            <span className="percent">42.06% margin</span>
+            <span className="percent">
+              {tx("42.06% margin", "42.06% मार्जिन")}
+            </span>
             <Bars
               months={Object.fromEntries(
                 Object.entries(months).map(([k, v]) => [
@@ -77,33 +99,44 @@ export default function Home() {
             />
             <div className="split foot">
               <span>
-                Sales <b>₹63,000</b>
+                {" "}
+                {tx("Sales", "बिक्री")} <b>₹63,000</b>
               </span>
               <span>
-                Costs <b>₹36,500</b>
+                {" "}
+                {tx("Costs", "लागत")} <b>₹36,500</b>
               </span>
             </div>
           </article>
         </section>
         <section id="features">
-          <div className="kicker">HOW IT WORKS</div>
-          <h2>From spreadsheet to report</h2>
+          <div className="kicker">{tx("HOW IT WORKS", "यह कैसे काम करता है")}</div>
+          <h2>{tx("From spreadsheet to report", "शीट से रिपोर्ट तक")}</h2>
           <div className="grid">
             {[
               [
                 FileSpreadsheet,
-                "Map your columns",
-                "Upload a CSV or Excel sheet, choose the date format and confirm which fields to use.",
+                tx("Map your columns", "कॉलम चुनें"),
+                tx(
+                  "Upload a CSV or Excel sheet, choose the date format and confirm which fields to use.",
+                  "CSV या Excel अपलोड करें, तारीख का प्रारूप और कॉलम चुनें।",
+                ),
               ],
               [
                 Activity,
-                "Review profitability",
-                "Compare sales and costs across products. See where costs rose 25% or more in one month.",
+                tx("Review profitability", "लाभ की समीक्षा करें"),
+                tx(
+                  "Compare sales and costs across products. See where costs rose 25% or more in one month.",
+                  "उत्पाद के अनुसार बिक्री और लागत की तुलना करें। देखें कहाँ मासिक लागत कम से कम 25% बढ़ी।",
+                ),
               ],
               [
                 Landmark,
-                "Track cash flow",
-                "Group bank movements by month and estimated category. Export PDF summaries and Excel detail.",
+                tx("Track cash flow", "नकदी प्रवाह देखें"),
+                tx(
+                  "Group bank movements by month and estimated category. Export PDF summaries and Excel detail.",
+                  "महीने और अनुमानित श्रेणी के अनुसार लेनदेन देखें। PDF सारांश और Excel विवरण डाउनलोड करें।",
+                ),
               ],
             ].map(([Icon, title, copy]) => (
               <article key={title}>
@@ -116,21 +149,23 @@ export default function Home() {
         </section>
         <section id="sample" className="panel">
           <div>
-            <div className="kicker">SYNTHETIC EXAMPLES</div>
-            <h2>Check a report yourself</h2>
+            <div className="kicker">
+              {tx("SYNTHETIC EXAMPLES", "काल्पनिक उदाहरण")}
+            </div>
+            <h2>{tx("Check a report yourself", "रिपोर्ट खुद जाँचें")}</h2>
             <p>
-              Use these practice files in a free workspace. The ledger has seven
-              transactions and ₹26,500 profit. The bank example has ₹33,000 net
-              inflow.
+              {" "}
+              {tx(
+                "Use these practice files in a free workspace. The ledger has seven transactions and ₹26,500 profit. The bank example has ₹33,000 net inflow.",
+                "मुफ़्त खाते में इन फ़ाइलों का उपयोग करें। बहीखाते में सात लेनदेन और ₹26,500 लाभ है। बैंक उदाहरण में शुद्ध आवक ₹33,000 है।",
+              )}{" "}
             </p>
             <div className="actions">
               <a href="/ledger.csv" download>
-                <ArrowDownToLine />
-                Ledger CSV
+                <ArrowDownToLine /> {tx("Ledger CSV", "बहीखाता CSV")}{" "}
               </a>
               <a href="/bank.csv" download>
-                <ArrowDownToLine />
-                Bank CSV
+                <ArrowDownToLine /> {tx("Bank CSV", "बैंक CSV")}{" "}
               </a>
             </div>
           </div>
@@ -138,10 +173,10 @@ export default function Home() {
             <table>
               <thead>
                 <tr>
-                  <th>Month</th>
-                  <th>Sales</th>
-                  <th>Costs</th>
-                  <th>Profit</th>
+                  <th>{tx("Month", "महीना")}</th>
+                  <th>{tx("Sales", "बिक्री")}</th>
+                  <th>{tx("Costs", "लागत")}</th>
+                  <th>{tx("Profit", "लाभ")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -159,19 +194,27 @@ export default function Home() {
         </section>
         <section id="pricing" className="panel">
           <div>
-            <div className="kicker">PILOT PRICING</div>
-            <h2>One free workspace</h2>
+            <div className="kicker">
+              {tx("PILOT PRICING", "परीक्षण की कीमत")}
+            </div>
+            <h2>{tx("One free workspace", "एक मुफ़्त कार्यक्षेत्र")}</h2>
             <p>
-              Use synthetic data during the pilot. Paid plans are not yet
-              available.
+              {" "}
+              {tx(
+                "Use synthetic data during the pilot. See Subscription for available plans.",
+                "परीक्षण में काल्पनिक डेटा का उपयोग करें। उपलब्ध योजनाएँ सदस्यता में देखें।",
+              )}{" "}
             </p>
           </div>
           <article>
-            <h3>₹0 / month</h3>
+            <h3>{tx("₹0 / month", "₹0 प्रति माह")}</h3>
             {[
-              "10 new reports per calendar month",
-              "One business and one owner",
-              "Saved history and unlimited downloads",
+              tx("10 new reports per calendar month", "हर महीने 10 नई रिपोर्ट"),
+              tx("One business and one owner", "एक व्यवसाय और एक मालिक"),
+              tx(
+                "Saved history and unlimited downloads",
+                "सहेजी गई रिपोर्ट और असीमित डाउनलोड",
+              ),
             ].map((t) => (
               <p className="inline" key={t}>
                 <Check />
@@ -179,34 +222,45 @@ export default function Home() {
               </p>
             ))}
             <a className="btn" href="/signup">
-              Join the pilot <ArrowRight />
+              {" "}
+              {tx("Join the pilot", "परीक्षण में शामिल हों")} <ArrowRight />
             </a>
           </article>
         </section>
         <section id="help">
-          <h2>Help and common questions</h2>
+          <h2>{tx("Help and common questions", "सहायता और सामान्य प्रश्न")}</h2>
           <details>
-            <summary>What can I upload?</summary>
+            <summary>
+              {tx("What can I upload?", "मैं क्या अपलोड कर सकता हूँ?")}
+            </summary>
             <p>
-              CSV or XLSX, first sheet only, up to 5 MB and 10,000 rows. Use
-              positive costs, exclude subtotal rows and export formulas as
-              values. For bank files, use separate debit and credit columns.
+              {" "}
+              {tx(
+                "CSV or XLSX, first sheet only, up to 5 MB and 10,000 rows. Use positive costs, exclude subtotal rows and export formulas as values. For bank files, use separate debit and credit columns.",
+                "CSV या XLSX की पहली शीट, अधिकतम 5 MB और 10,000 पंक्तियाँ। लागत धनात्मक रखें, उप-योग हटाएँ और सूत्रों को मान में बदलें। डेबिट और क्रेडिट के लिए अलग कॉलम रखें।",
+              )}{" "}
             </p>
           </details>
           <details>
-            <summary>What is saved?</summary>
+            <summary>{tx("What is saved?", "क्या सहेजा जाता है?")}</summary>
             <p>
-              The portal saves your business details, report titles, aggregate
-              figures, product labels and file fingerprints. It does not archive
-              source files or send them to an AI provider.
+              {" "}
+              {tx(
+                "The portal saves your business details, report titles, aggregate figures, product labels and file fingerprints. It does not archive source files or send them to an AI provider.",
+                "व्यवसाय विवरण, रिपोर्ट शीर्षक, कुल आँकड़े, उत्पाद नाम और फ़ाइल की पहचान सहेजी जाती है। मूल फ़ाइलें संग्रहित या AI सेवा को नहीं भेजी जातीं।",
+              )}{" "}
             </p>
           </details>
           <details>
-            <summary>How do I correct a report?</summary>
+            <summary>
+              {tx("How do I correct a report?", "रिपोर्ट कैसे सुधारें?")}
+            </summary>
             <p>
-              Correct your source data or mapping and submit a new report.
-              Identical submissions reopen the saved version without consuming
-              another credit.
+              {" "}
+              {tx(
+                "Correct your source data or mapping and submit a new report. Identical submissions reopen the saved version without consuming another credit.",
+                "डेटा या कॉलम सुधारकर नई रिपोर्ट भेजें। समान रिपोर्ट दोबारा खोलने से सीमा पर असर नहीं पड़ता।",
+              )}{" "}
             </p>
           </details>
         </section>
@@ -214,8 +268,7 @@ export default function Home() {
       <footer>
         <Brand />
         <span className="inline">
-          <BadgeCheck />
-          Private pilot · INR
+          <BadgeCheck /> {tx("Private pilot · INR", "निजी परीक्षण · INR")}{" "}
         </span>
       </footer>
     </>

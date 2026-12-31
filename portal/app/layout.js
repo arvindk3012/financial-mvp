@@ -1,3 +1,4 @@
+import { LanguageProvider } from "./language";
 import "./style.css";
 export const metadata = {
   title: "Financial Data Analyzer Pro | Business reports",
@@ -7,7 +8,9 @@ export const metadata = {
 export default function Layout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <LanguageProvider>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

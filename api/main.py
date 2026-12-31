@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 
 from database.connection import db_connection
 from api.schema import Account, Login, Report, now
+from api import identity, billing, routes
 from api.analysis import analyze, export_data, read, LIMIT
 
 app = FastAPI(title="Financial MVP • Customer API", version="1.0")
@@ -54,7 +55,9 @@ def db_session():
 @app.middleware("http")
 async def protect(request: Request, call_next):
     if request.method not in ("GET", "HEAD"):
-        if (
+        if not (
+            request.method == "POST" and request.url.path == "/api/razorpay/webhook"
+        ) and (
             request.headers.get("origin") != ORIGIN
             or request.headers.get("x-portal") != "1"
         ):
@@ -81,15 +84,24 @@ def owner(request: Request, db=Depends(db_session)):
         .join(Login, Account.id == Login.owner)
         .where(Login.digest == key, Login.expires > now())
     )
-    if not user:
+    if not user or getattr(identity.state(user), "blocked", False):
         raise HTTPException(401, "Sign in to continue.")
     return user
 
 
 def summary(user):
+    terms = billing.current(user)
     count = user.used if user.usage_month == now().strftime("%Y-%m") else 0
     return dict(
-        email=user.email, business=user.business, plan="Pilot", used=count, limit=QUOTA
+        email=user.email,
+        business=user.business,
+        id=user.id,
+        verified=identity.verified(user),
+        admin=identity.is_admin(user),
+        mail=identity.mail_enabled(),
+        plan=terms["name"] if terms else "Pilot",
+        used=count,
+        limit=terms["quota"] if terms else QUOTA,
     )
 
 
@@ -163,7 +175,9 @@ def health(db=Depends(db_session)):
 
 
 @app.post("/api/register", status_code=201)
-def register(data: Registration, response: Response, db=Depends(db_session)):
+def register(
+    request: Request, data: Registration, response: Response, db=Depends(db_session)
+):
     email = data.email.lower()
     throttle(email)
     user = Account(
@@ -181,16 +195,20 @@ def register(data: Registration, response: Response, db=Depends(db_session)):
         raise HTTPException(
             409, "Account unavailable. Try signing in instead."
         ) from None
-    return start(db, user, response)
+    result = start(db, user, response)
+    identity.issue(db, user, "verify", ORIGIN, request.headers.get("x-language"))
+    return result
 
 
 @app.post("/api/login")
 def login(data: Credentials, response: Response, db=Depends(db_session)):
     email = data.email.lower()
     throttle(email)
-    user = db.scalar(select(Account).where(Account.email == email))
-    if not user or not bcrypt.checkpw(
-        data.password.encode(), user.password_hash.encode()
+    user = db.scalar(select(Account).where(Account.email == email).with_for_update())
+    if (
+        not user
+        or getattr(identity.state(user), "blocked", False)
+        or not bcrypt.checkpw(data.password.encode(), user.password_hash.encode())
     ):
         raise HTTPException(401, "Email or password incorrect.")
     return start(db, user, response)
@@ -280,7 +298,7 @@ def create_report(
     month = now().strftime("%Y-%m")
     if user.usage_month != month:
         user.usage_month, user.used = month, 0
-    if user.used >= QUOTA:
+    if user.used >= summary(user)["limit"]:
         raise HTTPException(429, "Monthly report limit reached.")
     data.update(brand={"name": user.business}, duplicates=meta["duplicates"])
     item = Report(
@@ -320,3 +338,6 @@ def download(fmt: Literal["pdf", "xlsx"], row=Depends(owned_report)):
             "Content-Disposition": f'attachment; filename="{row.kind}-{row.id}.{fmt}"'
         },
     )
+
+
+routes.install(app, db_session, owner, ORIGIN, throttle)

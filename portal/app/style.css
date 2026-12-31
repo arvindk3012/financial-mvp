@@ -540,3 +540,35 @@ progress {
     font-size: 17px;
   }
 }
+.locale {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 5%;
+  background: #eff8f6;
+}
+.locale button {
+  min-height: 32px;
+  padding: 3px 12px;
+}
+.commerce {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.commerce .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+.commerce .actions,
+.tabs {
+  flex-wrap: wrap;
+}
+.commerce article {
+  min-width: 0;
+}
+.commerce .ghost {
+  margin: 6px 0;
+}
+html[lang="hi"] h1 {
+  line-height: 1.28;
+  letter-spacing: normal;
+}

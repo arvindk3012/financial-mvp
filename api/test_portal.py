@@ -41,6 +41,10 @@ class PortalChecks(unittest.TestCase):
 
         app.dependency_overrides[db_session] = isolated
         self.addCleanup(app.dependency_overrides.clear)
+        if isinstance(self, PortalChecks):
+            mail = patch.dict(os.environ, PORTAL_MAIL="off")
+            mail.start()
+            self.addCleanup(mail.stop)
         self.user = self.register()
 
     def register(self):

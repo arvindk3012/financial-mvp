@@ -1,0 +1,52 @@
+"use client";
+import { createContext, useContext, useEffect, useState } from "react";
+const Language = createContext(null);
+export function LanguageProvider({ children }) {
+  const [hi, set] = useState(false);
+  useEffect(() => set(localStorage.getItem("locale") === "hi"), []);
+  useEffect(() => {
+    document.documentElement.lang = hi ? "hi" : "en";
+  }, [hi]);
+  return (
+    <Language.Provider value={(en, hindi) => (hi ? hindi : en)}>
+      <div className="locale">
+        <button
+          className="ghost"
+          lang={hi ? "en" : "hi"}
+          onClick={() => {
+            localStorage.setItem("locale", hi ? "en" : "hi");
+            set(!hi);
+          }}
+        >
+          {hi ? "English" : "हिन्दी"}
+        </button>
+      </div>
+      {children}
+    </Language.Provider>
+  );
+}
+export const useLanguage = () => useContext(Language);
+const labels = {
+  Sales: "बिक्री",
+  Costs: "लागत",
+  Profit: "लाभ",
+  Month: "महीना",
+  "Net movement": "शुद्ध बदलाव",
+  Inflow: "आवक",
+  Outflow: "जावक",
+  Overview: "सारांश",
+  "Report history": "रिपोर्ट इतिहास",
+  Subscription: "सदस्यता",
+  Settings: "सेटिंग",
+  Admin: "प्रशासन",
+  "Saved reports": "सहेजी गई रिपोर्ट",
+  "Reports left this month": "इस महीने शेष रिपोर्ट",
+  Category: "श्रेणी",
+  Product: "उत्पाद",
+  Date: "तारीख",
+  Description: "विवरण",
+  Debit: "डेबिट",
+  Credit: "क्रेडिट",
+  Cost: "लागत",
+};
+export const localize = (tx, k) => tx(k, labels[k] || k);
