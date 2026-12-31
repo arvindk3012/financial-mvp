@@ -5,7 +5,7 @@ COPY portal/package*.json ./
 RUN npm ci
 COPY portal/app ./app
 COPY portal/public ./public
-COPY portal/next.config.mjs ./
+COPY portal/next.config.mjs portal/proxy.js ./
 RUN npm run build
 USER node
 CMD ["node","node_modules/next/dist/bin/next","start","-H","0.0.0.0"]

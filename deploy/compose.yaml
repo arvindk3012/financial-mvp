@@ -1,0 +1,55 @@
+name: financial-portal
+services:
+  api:
+    image: financial-api:${RELEASE:?Set verified commit SHA}
+    env_file: [./api.env]
+    environment:
+      PORTAL_ENV: production
+      PORTAL_ORIGIN: https://${DOMAIN:?Set DNS hostname}
+      RAZORPAY_MODE: "off"
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /run/secrets/postgres-ca.crt
+    secrets: [postgres-ca.crt]
+    command: ["python","-m","uvicorn","api.main:app","--host","0.0.0.0","--port","8000","--no-server-header","--no-proxy-headers","--no-access-log"]
+    read_only: true
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health',timeout=4)"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+  web:
+    image: financial-web:${RELEASE:?Set verified commit SHA}
+    environment:
+      PORTAL_ORIGIN: https://${DOMAIN}
+      PORTAL_INDEX: ${PORTAL_INDEX:-no}
+    depends_on:
+      api: {condition: service_healthy}
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777","/srv/.next/cache:uid=1000,gid=1000"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 20s
+      timeout: 6s
+      retries: 5
+  gateway:
+    image: nginx:stable-alpine
+    ports: ["443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      NGINX_ENVSUBST_FILTER: "^DOMAIN$"
+    volumes:
+      - ./gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./tls:/etc/nginx/tls:ro
+    depends_on:
+      web: {condition: service_healthy}
+    restart: unless-stopped
+secrets:
+  postgres-ca.crt:
+    file: ./postgres-ca.crt

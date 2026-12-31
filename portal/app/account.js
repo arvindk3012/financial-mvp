@@ -103,6 +103,9 @@ export default function Account({ signup = false }) {
           ? tx("Already registered? Sign in", "खाता है? साइन इन करें")
           : tx("New here? Create an account", "नए हैं? खाता बनाएँ")}
       </a>
+      <a className="note" href="/policies">
+        {tx("Privacy, terms & refunds", "गोपनीयता, शर्तें और वापसी")}
+      </a>
     </main>
   );
 }

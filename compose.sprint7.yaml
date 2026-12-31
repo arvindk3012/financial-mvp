@@ -70,7 +70,7 @@ services:
       - sh
       - -ec
       - |
-        python -m unittest api.test_portal api.test_commerce api.test_operations
+        python -m unittest api.test_portal api.test_commerce api.test_operations api.test_security
         python -m unittest discover -s tests
         python tests/routes41.py
         python tests/smoke_sprint4.py

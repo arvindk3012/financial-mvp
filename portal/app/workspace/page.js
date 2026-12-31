@@ -6,6 +6,9 @@ import { Admin, Billing, Verification } from "../commerce";
 import { useState, useEffect } from "react";
 import {
   Plus,
+  Gauge,
+  Layers,
+  WalletCards,
   FileDown,
   LogOut,
   FileSpreadsheet,
@@ -418,6 +421,7 @@ export default function Workspace() {
                 ...(me.admin ? ["Admin"] : []),
               ].map((n) => (
                 <button
+                  aria-pressed={tab === n}
                   className={tab === n ? "active" : ""}
                   key={n}
                   onClick={() => show(n)}
@@ -466,15 +470,29 @@ export default function Workspace() {
             {tab === "Subscription" && <Billing me={me} />}
             {tab === "Admin" && me.admin && <Admin me={me} />}
             {tab === "Overview" && (
-              <div className="grid">
+              <div className="grid metrics">
                 {[
                   ["Saved reports", reports.length],
                   ["Reports left this month", Math.max(0, me.limit - me.used)],
                   ["Subscription", me.plan],
-                ].map(([k, v]) => (
+                ].map(([k, v], index) => (
                   <article key={k}>
+                    {index === 0 ? (
+                      <Layers />
+                    ) : index === 1 ? (
+                      <Gauge />
+                    ) : (
+                      <WalletCards />
+                    )}
                     <small>{localize(tx, k)}</small>
                     <h3>{v}</h3>
+                    {index === 1 && (
+                      <progress
+                        aria-label={tx("Reports used", "उपयोग की गई रिपोर्ट")}
+                        value={me.used}
+                        max={me.limit}
+                      />
+                    )}
                   </article>
                 ))}
               </div>

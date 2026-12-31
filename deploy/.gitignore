@@ -1,0 +1,7 @@
+api.env
+.env
+tls/
+*.crt
+*.pem
+*.key
+*.tar.gz

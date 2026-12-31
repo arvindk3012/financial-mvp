@@ -1,0 +1,31 @@
+limit_req_zone $binary_remote_addr zone=identity:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=portal:10m rate=10r/s;
+server {
+    listen 443 ssl;
+    server_name ${DOMAIN};
+    if ($host != ${DOMAIN}) { return 421; }
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    access_log off;
+    client_max_body_size 6m;
+    limit_req_status 429;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Middleware-Subrequest "";
+    location ~ ^/api/(login|register|forgot|verification|access)(/|$) {
+        limit_req zone=identity burst=10 nodelay;
+        proxy_pass http://api:8000;
+    }
+    location /api/ {
+        limit_req zone=portal burst=40 nodelay;
+        proxy_pass http://api:8000;
+    }
+    location / {
+        proxy_pass http://web:3000;
+    }
+}

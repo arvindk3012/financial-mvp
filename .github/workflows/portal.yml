@@ -1,0 +1,60 @@
+name: Portal integration and release
+on:
+  pull_request:
+  push:
+    branches: [main, feature/financial-saas-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portal-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      COMPOSE_FILE: compose.sprint7.yaml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Launch isolated PostgreSQL, Mailpit, API and portal
+        run: |
+          export S7_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$S7_PASSWORD"
+          echo "S7_PASSWORD=$S7_PASSWORD" >> "$GITHUB_ENV"
+          docker compose --profile test config -q
+          docker compose up -d --build --wait
+          docker compose --profile test run --rm --build checks
+      - name: Browser regression
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          PORTAL_BROWSER_TEST=1 python tests/browser5.py
+      - name: Verify production gateway and configuration using temporary keys
+        run: bash scripts/check-deploy.sh
+      - name: Package tested images for manual promotion
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/financial-saas-v1')
+        run: |
+          docker tag "$(docker compose images -q api)" "financial-api:$GITHUB_SHA"
+          docker tag "$(docker compose images -q web)" "financial-web:$GITHUB_SHA"
+          mkdir release
+          docker save "financial-api:$GITHUB_SHA" "financial-web:$GITHUB_SHA" | gzip >release/images.tar.gz
+          cp -r deploy release/
+          echo "$GITHUB_SHA" > release/REVISION
+          cd release
+          sha256sum images.tar.gz REVISION deploy/compose.yaml deploy/gateway.conf.template > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/financial-saas-v1')
+        with:
+          name: portal-${{ github.sha }}
+          path: release/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Stop ephemeral CI stack
+        if: always() && env.S7_PASSWORD != ''
+        run: docker compose down

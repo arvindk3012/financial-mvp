@@ -10,6 +10,11 @@ export function LanguageProvider({ children }) {
   return (
     <Language.Provider value={(en, hindi) => (hi ? hindi : en)}>
       <div className="locale">
+        <span>
+          {hi
+            ? "निजी परीक्षण · केवल काल्पनिक डेटा"
+            : "Private pilot · Use sample data only"}
+        </span>
         <button
           className="ghost"
           lang={hi ? "en" : "hi"}

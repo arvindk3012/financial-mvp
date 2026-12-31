@@ -13,6 +13,7 @@ portal/*
 !portal/public/
 !portal/package*.json
 !portal/next.config.mjs
+!portal/proxy.js
 **/.env*
 **/__pycache__
 **/*.pem

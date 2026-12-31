@@ -32,9 +32,35 @@ from api.schema import Account, Login, Report, now
 from api import identity, billing, routes
 from api.analysis import analyze, export_data, read, LIMIT
 
-app = FastAPI(title="Financial MVP • Customer API", version="1.0")
+DEPLOYED = os.getenv("PORTAL_ENV") == "production"
+app = FastAPI(
+    title="Financial MVP • Customer API",
+    version="1.0",
+    openapi_url=None if DEPLOYED else "/openapi.json",
+)
 ORIGIN = os.getenv("PORTAL_ORIGIN", "http://localhost:3000").rstrip("/")
+if DEPLOYED:
+    from urllib.parse import urlsplit
+
+    public = urlsplit(ORIGIN)
+    if (
+        public.scheme != "https"
+        or not public.hostname
+        or public.username is not None
+        or public.path
+        or public.query
+        or public.fragment
+    ):
+        raise RuntimeError("Production requires a single HTTPS portal origin")
+    if (
+        os.getenv("RAZORPAY_MODE", "off") != "off"
+        or os.getenv("PORTAL_MAIL") == "mailpit"
+    ):
+        raise RuntimeError(
+            "Production preparation requires payments off and no test inbox"
+        )
 COOKIE = "fm_session"
+DUMMY_HASH = bcrypt.hashpw(secrets.token_bytes(32), bcrypt.gensalt(12))
 QUOTA = 10
 attempts = {}
 mutex = Lock()
@@ -54,23 +80,36 @@ def db_session():
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    if request.method not in ("GET", "HEAD"):
-        if not (
-            request.method == "POST" and request.url.path == "/api/razorpay/webhook"
-        ) and (
-            request.headers.get("origin") != ORIGIN
-            or request.headers.get("x-portal") != "1"
-        ):
-            return JSONResponse({"detail": "Invalid request origin."}, 403)
-        size = request.headers.get("content-length", "")
-        if not size.isdigit() or int(size) > LIMIT + 64000:
-            return JSONResponse(
-                {"detail": "Missing length or request exceeds upload limit."}, 413
-            )
-    response = await call_next(request)
+    failure = check_request(request)
+    response = failure if failure is not None else await call_next(request)
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def check_request(request):
+    if request.method in ("GET", "HEAD"):
+        return
+    path = request.url.path.rstrip("/")
+    webhook = request.method == "POST" and path == "/api/razorpay/webhook"
+    if not webhook and (
+        request.headers.get("origin") != ORIGIN
+        or request.headers.get("x-portal") != "1"
+        or request.headers.get("sec-fetch-site") == "cross-site"
+    ):
+        return JSONResponse({"detail": "Invalid request origin."}, 403)
+    size = request.headers.get("content-length", "")
+    cap = (
+        LIMIT + 64000
+        if path in ("/api/reports", "/api/inspect")
+        else (256000 if webhook else 64000)
+    )
+    if not size.isascii() or not size.isdigit() or len(size) > 10 or int(size) > cap:
+        return JSONResponse(
+            {"detail": "Missing length or request exceeds upload limit."}, 413
+        )
+    if request.headers.get("content-encoding", "identity").lower() != "identity":
+        return JSONResponse({"detail": "Unsupported content encoding."}, 415)
 
 
 def digest(value):
@@ -170,7 +209,10 @@ def start(db, user, response):
 
 @app.get("/api/health")
 def health(db=Depends(db_session)):
-    db.execute(select(Account.id).limit(1))
+    from api.schema import Portal
+
+    for table in Portal.metadata.sorted_tables:
+        db.execute(table.select().limit(0))
     return {"ok": True}
 
 
@@ -205,11 +247,10 @@ def login(data: Credentials, response: Response, db=Depends(db_session)):
     email = data.email.lower()
     throttle(email)
     user = db.scalar(select(Account).where(Account.email == email).with_for_update())
-    if (
-        not user
-        or getattr(identity.state(user), "blocked", False)
-        or not bcrypt.checkpw(data.password.encode(), user.password_hash.encode())
-    ):
+    matches = bcrypt.checkpw(
+        data.password.encode(), user.password_hash.encode() if user else DUMMY_HASH
+    )
+    if not user or not matches or getattr(identity.state(user), "blocked", False):
         raise HTTPException(401, "Email or password incorrect.")
     return start(db, user, response)
 

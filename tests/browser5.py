@@ -12,9 +12,23 @@ with sync_playwright() as browser:
     client = browser.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
     page = client.new_page(viewport={"width": 1380, "height": 940})
     page.set_default_timeout(12000)
-    page.on("pageerror", lambda err: print("Browser error", err))
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
     page.on("response", lambda r: print(r.status, r.url) if "/api/" in r.url else None)
-    page.goto("http://localhost:3000", wait_until="networkidle")
+    base = "http://localhost:3000"
+    response = page.goto(base, wait_until="networkidle")
+    policy = response.headers["content-security-policy"]
+    assert "frame-ancestors 'none'" in policy and "'nonce-" in policy
+    assert response.headers["x-frame-options"] == "DENY"
+    assert page.request.get(base).headers["content-security-policy"] != policy
+    assert page.locator('link[rel="canonical"]').count() == 1
+    assert page.locator('script[type="application/ld+json"]').count() == 1
+    assert "noindex" in page.request.get(base + "/workspace").headers["x-robots-tag"]
+    page.locator(".periods button").last.click()
+    page.get_by_text("₹10,000", exact=True).first.wait_for()
+    assert page.locator(".preview strong").inner_text() == "₹10,000"
+    page.locator(".periods button").first.click()
+    page.get_by_text("₹26,500", exact=True).first.wait_for()
     page.get_by_text("Create a workspace", exact=True).click()
     email = uuid4().hex + "@example.com"
     password = uuid4().hex
@@ -68,5 +82,8 @@ with sync_playwright() as browser:
     page.get_by_role("button", name="लिंक भेजें").wait_for()
     page.get_by_role("button", name="English").click()
     page.get_by_text("Send reset link").wait_for()
+    page.goto(base + "/policies", wait_until="networkidle")
+    assert page.locator("article").count() == 3
+    assert not errors, errors
     client.close()
     print("Portal browser smoke passed")
