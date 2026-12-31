@@ -1,4 +1,5 @@
 "use client";
+import { Intelligence, Loan } from "../intelligence";
 import { Operations } from "../operations";
 import { useLanguage, localize } from "../language";
 import { Admin, Billing, Verification } from "../commerce";
@@ -303,6 +304,7 @@ function Detail({ report, back }) {
           </p>
         )}
       </article>
+      <Intelligence key={id} report={report} />
       <Breakdown name="Month" rows={data.months} bank={bank} />
       <Breakdown
         name={bank ? "Category" : "Product"}
@@ -418,6 +420,7 @@ export default function Workspace() {
                 "Subscription",
                 "Settings",
                 "Support & trials",
+                "Loan planner",
                 ...(me.admin ? ["Admin"] : []),
               ].map((n) => (
                 <button
@@ -430,6 +433,7 @@ export default function Workspace() {
                 </button>
               ))}
             </div>
+            {tab === "Loan planner" && <Loan />}
             {tab === "New" && (
               <NewReport
                 onSave={async (id) => {

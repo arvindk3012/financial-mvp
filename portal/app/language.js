@@ -32,6 +32,7 @@ export function LanguageProvider({ children }) {
 }
 export const useLanguage = () => useContext(Language);
 const labels = {
+  "Loan planner": "ऋण योजना",
   "Support & trials": "सहायता और परीक्षण",
   Sales: "बिक्री",
   Costs: "लागत",

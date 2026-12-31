@@ -52,6 +52,23 @@ with sync_playwright() as browser:
             with page.expect_download() as event:
                 page.get_by_role("link", name=label, exact=True).click()
             assert event.value.path().stat().st_size > 500
+    page.get_by_role("button", name="Generate monthly review").click()
+    with page.expect_download() as review:
+        page.get_by_role("button", name="Download review").click()
+    assert "2026-03" in review.value.path().read_text()
+    page.get_by_label("Ask about profit", exact=False).fill("forecast")
+    page.get_by_role("button", name="Ask", exact=True).click()
+    page.locator(".answer").first.get_by_text("forecast", exact=True).wait_for()
+    page.get_by_role("button", name="Loan planner").click()
+    for field, value in [
+        ("principal", "10000"),
+        ("rate_bps", "12"),
+        ("emi", "5100"),
+        ("extra", "5000"),
+    ]:
+        page.locator(f'input[name="{field}"]').fill(value)
+    page.get_by_role("button", name="Compare payments").click()
+    page.get_by_text("₹50", exact=True).wait_for()
     page.get_by_role("button", name="Subscription").click()
     page.get_by_text("2 of 10 monthly reports", exact=False).wait_for()
     page.get_by_role("button", name="Settings", exact=True).click()

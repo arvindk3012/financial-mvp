@@ -9,6 +9,7 @@ import pandas as pd
 from openpyxl import load_workbook
 from fastapi import HTTPException
 from services.bank import statement
+from api.intelligence import classify
 from services.inr_report import calculate, spikes, money
 
 FORMATS = {"ISO": "%Y-%m-%d", "DMY": "%d/%m/%Y", "DASH": "%d-%m-%Y", "MDY": "%m/%d/%Y"}
@@ -122,6 +123,7 @@ def analyze(frame, kind, fields, pattern):
 
             output = dict(
                 total=amounts(data),
+                expense_estimates=classify(data, frame[fields[1]]),
                 months={k: amounts(g) for k, g in data.groupby("Month")},
                 groups={k: amounts(g) for k, g in data.groupby("Category")},
                 alerts=[],

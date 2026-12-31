@@ -1,4 +1,5 @@
 "use client";
+import { AIAdmin } from "./intelligence";
 import { useState } from "react";
 import { api, inr } from "./common";
 import { useLanguage } from "./language";
@@ -344,6 +345,7 @@ export function Admin({ me }) {
     <div className="commerce">
       {notice}
       <Operations admin />
+      <AIAdmin />
       <p>
         {t(
           "Select a code to edit. Changes apply to future checkouts.",

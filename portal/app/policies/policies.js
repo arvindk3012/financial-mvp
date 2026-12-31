@@ -8,6 +8,12 @@ export default function Policies() {
       <Brand />
       <h1>{t("Pilot policies", "परीक्षण नीतियाँ")}</h1>
       <article id="privacy">
+        <p>
+          {t(
+            "The local assistant uses saved totals. If enabled and selected, OpenAI receives your question and aggregate report figures for one request. Avoid personal data. The portal stores usage counts, model, token totals and estimated costs, without saving chat text or loan scenarios.",
+            "स्थानीय सहायक सहेजे गए आँकड़े उपयोग करता है। अनुमति देने पर OpenAI को एक बार प्रश्न और कुल आँकड़े भेजे जाते हैं। व्यक्तिगत जानकारी न दें। पोर्टल उपयोग, मॉडल, टोकन और अनुमानित लागत सहेजता है। चैट और ऋण गणना सहेजी नहीं जाती।",
+          )}
+        </p>
         <h2>{t("Privacy", "गोपनीयता")}</h2>
         <p>
           {t(

@@ -872,3 +872,41 @@ article,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.insight {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.insight .grid {
+  margin: 20px 0;
+}
+.insight .grid > div,
+.insight .answer {
+  background: #f0f5ff;
+  padding: 16px;
+  border-radius: 14px;
+  margin-top: 10px;
+}
+.insight .grid h3 {
+  font-size: clamp(18px, 2vw, 26px);
+}
+.insight .answer h4 {
+  margin: 5px 0;
+}
+.insight select {
+  width: auto;
+}
+.insight form button {
+  margin: 12px 0;
+}
+.insight details {
+  padding: 14px 0;
+}
+.insight details p {
+  margin: 10px 0;
+}
+.insight summary {
+  color: var(--teal);
+}
+.insight .answer p {
+  white-space: pre-wrap;
+}

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 from sqlalchemy import (
     Boolean,
+    BigInteger,
     Column,
     String,
     DateTime,
@@ -168,6 +169,26 @@ class Buyer(Portal):
     __tablename__ = "portal_buyers"
     owner = Column(String(36), ForeignKey("portal_accounts.id"), primary_key=True)
     profile = Column(JSON, nullable=False)
+
+
+class AIRequest(Portal):
+    __tablename__ = "portal_ai_requests"
+    id = Column(String(36), primary_key=True, default=uid)
+    owner = Column(String(36), ForeignKey("portal_accounts.id"), nullable=False)
+    month = Column(String(7), nullable=False)
+    tier = Column(String(40), nullable=False)
+    model = Column(String(100), nullable=False)
+    status = Column(String(16), nullable=False)
+    inputs = Column(Integer, default=0, nullable=False)
+    outputs = Column(Integer, default=0, nullable=False)
+    micro_usd = Column(BigInteger, default=0, nullable=False)
+    __table_args__ = (Index("portal_ai_usage", "month", "owner"),)
+
+
+class AIAllowance(Portal):
+    __tablename__ = "portal_ai_allowances"
+    tier = Column(String(40), primary_key=True)
+    allowance = Column(Integer, nullable=False)
 
 
 if __name__ == "__main__":

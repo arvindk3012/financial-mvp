@@ -30,6 +30,11 @@ services:
       PORTAL_ORIGIN: http://localhost:3000
       PORTAL_MAIL: mailpit
       PORTAL_ADMIN_IDS: ${PORTAL_ADMIN_IDS:-}
+      PORTAL_AI: ${PORTAL_AI:-off}
+      PORTAL_AI_MODEL: ${PORTAL_AI_MODEL:-}
+      PORTAL_AI_KEY: ${PORTAL_AI_KEY:-}
+      PORTAL_AI_INPUT_USD_PER_M: ${PORTAL_AI_INPUT_USD_PER_M:-}
+      PORTAL_AI_OUTPUT_USD_PER_M: ${PORTAL_AI_OUTPUT_USD_PER_M:-}
       PORTAL_SELLER: Demo Studio
       RAZORPAY_MODE: test
       RAZORPAY_KEY_ID: ${S7_TEST_ID:-}
@@ -60,6 +65,8 @@ services:
       <<: *settings
       PYTHONPATH: /srv
       PORTAL_MAIL: "off"
+      PORTAL_AI: "off"
+      PORTAL_AI_KEY: ""
       RAZORPAY_MODE: "off"
       RAZORPAY_KEY_ID: ""
       RAZORPAY_KEY_SECRET: ""
@@ -70,7 +77,7 @@ services:
       - sh
       - -ec
       - |
-        python -m unittest api.test_portal api.test_commerce api.test_operations api.test_security
+        python -m unittest api.test_portal api.test_commerce api.test_operations api.test_security api.test_intelligence
         python -m unittest discover -s tests
         python tests/routes41.py
         python tests/smoke_sprint4.py

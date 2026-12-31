@@ -29,7 +29,7 @@ from sqlalchemy.exc import IntegrityError
 
 from database.connection import db_connection
 from api.schema import Account, Login, Report, now
-from api import identity, billing, routes
+from api import identity, billing, routes, advisor
 from api.analysis import analyze, export_data, read, LIMIT
 
 DEPLOYED = os.getenv("PORTAL_ENV") == "production"
@@ -382,3 +382,4 @@ def download(fmt: Literal["pdf", "xlsx"], row=Depends(owned_report)):
 
 
 routes.install(app, db_session, owner, ORIGIN, throttle)
+advisor.install(app, db_session, owner, owned_report, throttle)
