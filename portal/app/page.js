@@ -1,4 +1,5 @@
 "use client";
+import { Pricing } from "./operations";
 import { useLanguage } from "./language";
 import {
   ArrowRight,
@@ -227,6 +228,7 @@ export default function Home() {
             </a>
           </article>
         </section>
+        <Pricing />
         <section id="help">
           <h2>{tx("Help and common questions", "सहायता और सामान्य प्रश्न")}</h2>
           <details>

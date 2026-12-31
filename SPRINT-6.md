@@ -1,5 +1,7 @@
 # Sprint 6 · Accounts and subscriptions
 
+> Historical setup. [Sprint 7](SPRINT-7.md) disables live payments in code. Follow its sandbox instructions on the current branch.
+
 This is a private pilot. Keep real mail and payments disabled until staging acceptance. The original Streamlit application, calculation services and report snapshots remain in place.
 
 ## Upgrade

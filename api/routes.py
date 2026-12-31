@@ -22,6 +22,10 @@ def install(app, session, owner, origin, throttle):
         auth.administrator(user)
         return user
 
+    from api.operations import install_operations
+
+    install_operations(app, session, owner, admin, throttle)
+
     @app.post("/api/verification")
     def verification(request: Request, user=Depends(owner), db=Depends(session)):
         if not auth.mail_enabled():

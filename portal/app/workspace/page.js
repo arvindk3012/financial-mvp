@@ -1,4 +1,5 @@
 "use client";
+import { Operations } from "../operations";
 import { useLanguage, localize } from "../language";
 import { Admin, Billing, Verification } from "../commerce";
 
@@ -413,6 +414,7 @@ export default function Workspace() {
                 "Report history",
                 "Subscription",
                 "Settings",
+                "Support & trials",
                 ...(me.admin ? ["Admin"] : []),
               ].map((n) => (
                 <button
@@ -435,6 +437,7 @@ export default function Workspace() {
             {tab === "Report" && detail && (
               <Detail report={detail} back={() => show("Report history")} />
             )}
+            {tab === "Support & trials" && <Operations />}
             {tab === "Settings" && (
               <article>
                 <h2>{tx("Business settings", "व्यवसाय सेटिंग")}</h2>

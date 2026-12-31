@@ -572,3 +572,19 @@ html[lang="hi"] h1 {
   line-height: 1.28;
   letter-spacing: normal;
 }
+.commerce textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  border: 1px solid #bdcecb;
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+}
+.commerce [role="alert"] {
+  position: sticky;
+  top: 4rem;
+  background: white;
+  padding: 10px;
+  z-index: 3;
+}

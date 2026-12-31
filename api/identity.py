@@ -37,10 +37,17 @@ def token_digest(value):
 
 
 def mail_enabled():
-    return os.getenv("PORTAL_MAIL") == "smtp"
+    return os.getenv("PORTAL_MAIL") in ("smtp", "mailpit")
 
 
 def send_message(message):
+    if os.getenv("PORTAL_MAIL") == "mailpit":
+        import smtplib
+
+        message["From"] = "sandbox@example.invalid"
+        with smtplib.SMTP("mail", 1025, timeout=5) as client:
+            client.send_message(message)
+        return
     from services.delivery import smtp_send
 
     smtp_send(message)

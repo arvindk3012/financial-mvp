@@ -1,0 +1,85 @@
+name: financial-s7
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${S7_PASSWORD:?Set a local S7_PASSWORD}
+      POSTGRES_DB: sandbox
+    volumes: ["sandbox:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sandbox"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.24.1
+    ports: ["127.0.0.1:8025:8025"]
+  api:
+    build: &backend
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      db: {condition: service_healthy}
+      mail: {condition: service_started}
+    environment: &settings
+      DB_HOST: db
+      DB_NAME: sandbox
+      DB_USER: postgres
+      DB_PORT: "5432"
+      DB_PASSWORD: ${S7_PASSWORD}
+      PORTAL_ORIGIN: http://localhost:3000
+      PORTAL_MAIL: mailpit
+      PORTAL_ADMIN_IDS: ${PORTAL_ADMIN_IDS:-}
+      PORTAL_SELLER: Demo Studio
+      RAZORPAY_MODE: test
+      RAZORPAY_KEY_ID: ${S7_TEST_ID:-}
+      RAZORPAY_KEY_SECRET: ${S7_TEST_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${S7_WEBHOOK_SECRET:-}
+      GST_SELLER_ID: ${GST_SELLER_ID:-}
+      GST_ADDRESS: ${GST_ADDRESS:-}
+      GST_SAC: ${GST_SAC:-}
+      GST_RATE_BPS: ${GST_RATE_BPS:-}
+    command: ["sh","-ec","python -m api.schema && exec python -m uvicorn api.main:app --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  reminders:
+    build: *backend
+    depends_on:
+      api: {condition: service_healthy}
+    environment: *settings
+    command: ["sh","-c","while true; do python -m api.reminders || echo 'Reminder run failed' >&2; sleep 3600; done"]
+  checks:
+    profiles: ["test"]
+    build: *backend
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      <<: *settings
+      PYTHONPATH: /srv
+      PORTAL_MAIL: "off"
+      RAZORPAY_MODE: "off"
+      RAZORPAY_KEY_ID: ""
+      RAZORPAY_KEY_SECRET: ""
+      RAZORPAY_WEBHOOK_SECRET: ""
+      V1_TEST_POSTGRES: postgresql+psycopg2://postgres@db/sandbox
+      PGPASSWORD: ${S7_PASSWORD}
+    command:
+      - sh
+      - -ec
+      - |
+        python -m unittest api.test_portal api.test_commerce api.test_operations
+        python -m unittest discover -s tests
+        python tests/routes41.py
+        python tests/smoke_sprint4.py
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  sandbox:

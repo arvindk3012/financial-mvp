@@ -155,6 +155,19 @@ class Commerce(unittest.TestCase):
 
         self.assertEqual(notify(False).status_code, 403)
         self.assertEqual(notify().status_code, 409)
+        os.environ.update(
+            GST_SELLER_ID="27ABCDE1234F1Z5",
+            GST_ADDRESS="Demo address",
+            GST_SAC="123456",
+            GST_RATE_BPS="1800",
+        )
+        self.assertEqual(
+            c.post(
+                "/api/service/profile",
+                json=dict(name="Sample", address="Test address", state="27"),
+            ).status_code,
+            200,
+        )
         payment["amount"] = 8000
         self.assertEqual(notify().status_code, 200)
         self.assertTrue(notify().json()["duplicate"])
@@ -166,6 +179,42 @@ class Commerce(unittest.TestCase):
         path = "/api/invoices/" + items[0]["id"]
         self.assertEqual(a.get(path).status_code, 404)
         self.assertTrue(c.get(path).content.startswith(b"%PDF"))
+        from io import BytesIO
+        from PyPDF2 import PdfReader
+        from api.reminders import send_due
+        from api.main import db_session
+
+        pdf = PdfReader(BytesIO(c.get(path).content))
+        self.assertIn("GST worksheet", pdf.pages[1].extract_text())
+        factory = test_portal.app.dependency_overrides[db_session]
+        for session in factory():
+            self.assertEqual(send_due(session), 1)
+            self.assertEqual(send_due(session), 0)
+        key = items[0]["id"]
+        request = "/api/service/refunds/" + key
+        reason = dict(text="Incorrect plan")
+        self.assertEqual(a.post(request, json=reason).status_code, 404)
+        self.assertEqual(c.post(request, json=reason).status_code, 200)
+        self.assertEqual(c.post(request, json=reason).status_code, 409)
+        review = "/api/admin/refunds/" + key
+        response = dict(
+            id="rfnd_1",
+            payment_id="pay_1",
+            currency="INR",
+            amount=8000,
+            status="pending",
+        )
+        with patch("api.billing.provider", return_value=response) as provider:
+            self.assertEqual(c.post(review + "/approve").status_code, 403)
+            self.assertEqual(a.post(review + "/approve").status_code, 200)
+            self.assertEqual(a.post(review + "/approve").status_code, 409)
+            provider.assert_called_once()
+            response["status"] = "processed"
+            self.assertEqual(a.post(review + "/refresh").status_code, 200)
+        self.assertEqual(a.get("/api/admin/service").json()["net"], 0)
+        self.assertEqual(
+            c.get("/api/service").json()["payments"][0]["status"], "processed"
+        )
         block = "/api/admin/customers/" + uid + "/block"
         self.assertEqual(a.post(block).status_code, 409)
         with patch(

@@ -17,6 +17,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import object_session
 from api.schema import Account, Plan, Coupon, Subscription, Invoice, now
 from api.identity import verified
+from api import tax
+from api.schema import Trial
 
 TERMINAL = {"cancelled", "expired", "completed", "rejected"}
 
@@ -46,7 +48,7 @@ class Choice(BaseModel):
 
 def mode():
     value = os.getenv("RAZORPAY_MODE", "off")
-    if value not in ("live", "test") or not all(
+    if value != "test" or not all(
         os.getenv(k)
         for k in [
             "RAZORPAY_KEY_SECRET",
@@ -55,8 +57,6 @@ def mode():
             "PORTAL_SELLER",
         ]
     ):
-        return "off"
-    if value == "live" and not os.getenv("PORTAL_ORIGIN", "").startswith("https://"):
         return "off"
     return (
         value
@@ -139,6 +139,9 @@ def current(user):
         and (row.terms["mode"] == "live" or mode() == "test")
     ):
         return row.terms
+    trial = object_session(user).get(Trial, user.id)
+    if trial and trial.expires > now():
+        return dict(name="Trial", quota=trial.quota)
     return None
 
 
@@ -300,6 +303,7 @@ def receive(db, body, signature):
                 issued=datetime.fromtimestamp(stamp, timezone.utc),
                 details=dict(
                     terms=t,
+                    gst=tax.snapshot(db, buyer, t["amount"]),
                     business=buyer.business,
                     seller=os.environ["PORTAL_SELLER"],
                     until=until.date().isoformat(),
@@ -353,5 +357,7 @@ def invoice_pdf(invoice):
         doc.drawString(42, y, label)
         doc.drawString(186, y, str(value).replace("₹", "INR ")[:65])
     doc.drawString(42, 95, "Payment record only. Not a GST tax invoice.")
+    if d.get("gst"):
+        tax.worksheet(doc, d, invoice, money)
     doc.save()
     return buf.getvalue()

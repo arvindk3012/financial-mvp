@@ -1,39 +1,10 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { api, inr } from "./common";
 import { useLanguage } from "./language";
 
-function usePanel(path) {
-  const t = useLanguage(),
-    [data, set] = useState(null),
-    [error, fail] = useState(""),
-    [busy, wait] = useState(false);
-  async function run(fn) {
-    wait(true);
-    fail("");
-    try {
-      await fn();
-      set(await api(path));
-    } catch (e) {
-      fail(t(e.message, "अनुरोध पूरा नहीं हुआ। जानकारी और सेवा की स्थिति जाँचें।"));
-    } finally {
-      wait(false);
-    }
-  }
-  useEffect(() => {
-    run(() => {});
-  }, [path]);
-  return {
-    data,
-    run,
-    busy,
-    notice: error ? (
-      <p role="alert">{error}</p>
-    ) : busy ? (
-      <p role="status">{t("Please wait…", "कृपया प्रतीक्षा करें…")}</p>
-    ) : null,
-  };
-}
+import { usePanel } from "./panel";
+import { Operations } from "./operations";
 export function Verification({ me }) {
   const t = useLanguage(),
     [sent, set] = useState("");
@@ -372,6 +343,7 @@ export function Admin({ me }) {
   return (
     <div className="commerce">
       {notice}
+      <Operations admin />
       <p>
         {t(
           "Select a code to edit. Changes apply to future checkouts.",

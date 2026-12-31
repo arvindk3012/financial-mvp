@@ -122,6 +122,54 @@ class Invoice(Portal):
     details = Column(JSON, nullable=False)
 
 
+class Trial(Portal):
+    __tablename__ = "portal_trials"
+    owner = Column(String(36), ForeignKey("portal_accounts.id"), primary_key=True)
+    expires = Column(DateTime(timezone=True), nullable=False)
+    quota = Column(Integer, nullable=False)
+
+
+class TrialOffer(Portal):
+    __tablename__ = "portal_trial_offer"
+    id = Column(Integer, primary_key=True)
+    days = Column(Integer, nullable=False)
+    quota = Column(Integer, nullable=False)
+
+
+class Ticket(Portal):
+    __tablename__ = "portal_tickets"
+    id = Column(String(36), primary_key=True, default=uid)
+    owner = Column(
+        String(36), ForeignKey("portal_accounts.id"), index=True, nullable=False
+    )
+    created = Column(DateTime(timezone=True), default=now, nullable=False)
+    question = Column(String(1500), nullable=False)
+    reply = Column(String(1500), default="", nullable=False)
+    closed = Column(Boolean, default=False, nullable=False)
+
+
+class Refund(Portal):
+    __tablename__ = "portal_refunds"
+    invoice = Column(String(36), ForeignKey("portal_invoices.id"), primary_key=True)
+    reason = Column(String(500), nullable=False)
+    status = Column(String(20), nullable=False)
+    remote = Column(String(80), unique=True)
+    operator = Column(String(36), ForeignKey("portal_accounts.id"))
+    created = Column(DateTime(timezone=True), default=now, nullable=False)
+
+
+class Reminder(Portal):
+    __tablename__ = "portal_reminders"
+    sub = Column(String(36), ForeignKey("portal_subscriptions.id"), primary_key=True)
+    due = Column(DateTime(timezone=True), primary_key=True)
+
+
+class Buyer(Portal):
+    __tablename__ = "portal_buyers"
+    owner = Column(String(36), ForeignKey("portal_accounts.id"), primary_key=True)
+    profile = Column(JSON, nullable=False)
+
+
 if __name__ == "__main__":
     from database.connection import db_connection
 

@@ -54,7 +54,12 @@ with sync_playwright() as browser:
     page.get_by_text("Report history", exact=True).first.click()
     assert page.locator("button.list").count() == 2
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="Support & trials").click()
+    page.get_by_label("Question").fill("Help with a synthetic report")
+    page.get_by_role("button", name="Send question").click()
+    page.get_by_text("Help with a synthetic report", exact=True).wait_for()
     page.get_by_role("button", name="हिन्दी").click()
+    page.get_by_text("सहायता अनुरोध", exact=True).wait_for()
     page.get_by_role("button", name="सदस्यता").click()
     page.get_by_text("चालान", exact=True).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
