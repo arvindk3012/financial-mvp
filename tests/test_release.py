@@ -42,7 +42,7 @@ class Release(unittest.TestCase):
                     self.assertEqual(book['Raw_Data'].max_row,8)
                     self.assertIn('Summary',book.sheetnames)
                 elif fmt == 'pdf':
-                    from PyPDF2 import PdfReader
+                    from pypdf import PdfReader
                     text = ''.join(p.extract_text() for p in PdfReader(BytesIO(raw)).pages)
                     self.assertIn('Source rows',text)
                     self.assertIn('26,500',text)

@@ -27,6 +27,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import select, delete
 from sqlalchemy.exc import IntegrityError
 
+from api import beta
 from database.connection import db_connection
 from api.schema import Account, Login, Report, now
 from api import identity, billing, routes, advisor, growth, google_login
@@ -229,6 +230,10 @@ def register(
             data.password.encode(), bcrypt.gensalt(12)
         ).decode(),
     )
+    if not beta.available(db):
+        raise HTTPException(
+            403, "Beta registration is closed. Existing customers can sign in."
+        )
     db.add(user)
     try:
         db.flush()
@@ -296,13 +301,19 @@ def info(item):
 
 @app.get("/api/reports")
 def history(user=Depends(owner), db=Depends(db_session)):
-    records = db.scalars(
-        select(Report)
+    stmt = (
+        select(
+            Report.id,
+            Report.title,
+            Report.created,
+            Report.kind,
+            Report.snapshot["total"].label("total"),
+            Report.snapshot["rows"].label("rows"),
+        )
         .where(Report.owner == user.id)
         .order_by(Report.created.desc())
-        .execution_options(yield_per=10)
     )
-    return [info(row) for row in records]
+    return [dict(row) for row in db.execute(stmt).mappings()]
 
 
 @app.post("/api/reports")

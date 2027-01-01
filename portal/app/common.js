@@ -35,12 +35,18 @@ export async function api(path, body, method) {
     },
     body: form ? body : JSON.stringify(body),
   });
-  const result = await response.json().catch(() => ({}));
+  const result = await response.json().catch(() => null);
+  if (response.ok && result === null)
+    throw new Error(
+      document.documentElement.lang === "hi"
+        ? "सेवा से सही उत्तर नहीं मिला।"
+        : "Invalid service response. Please retry.",
+    );
   if (!response.ok) {
     const error = new Error(
-      typeof result.detail === "string"
-        ? result.detail
-        : result.detail?.[0]?.msg ||
+      typeof result?.detail === "string"
+        ? result?.detail
+        : result?.detail?.[0]?.msg ||
             "Service unavailable. Check the API and try again.",
     );
     error.status = response.status;

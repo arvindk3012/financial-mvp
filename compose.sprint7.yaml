@@ -32,6 +32,7 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       PORTAL_MAIL: mailpit
       PORTAL_ADMIN_IDS: ${PORTAL_ADMIN_IDS:-}
+      PORTAL_BETA_CAP: ${PORTAL_BETA_CAP:-}
       PORTAL_AI: ${PORTAL_AI:-off}
       PORTAL_AI_MODEL: ${PORTAL_AI_MODEL:-}
       PORTAL_AI_KEY: ${PORTAL_AI_KEY:-}
@@ -67,6 +68,7 @@ services:
       <<: *settings
       PYTHONPATH: /srv
       PORTAL_MAIL: "off"
+      PORTAL_BETA_CAP: ""
       GOOGLE_CLIENT_ID: ""
       GOOGLE_CLIENT_SECRET: ""
       PORTAL_AI: "off"
@@ -81,7 +83,7 @@ services:
       - sh
       - -ec
       - |
-        python -m unittest api.test_portal api.test_commerce api.test_operations api.test_security api.test_intelligence api.test_growth
+        python -m unittest api.test_portal api.test_commerce api.test_operations api.test_security api.test_intelligence api.test_growth api.test_beta
         python -m unittest discover -s tests
         python tests/routes41.py
         python tests/smoke_sprint4.py

@@ -1,6 +1,8 @@
 -r requirements.txt
-fastapi==0.115.14
+fastapi==0.170.9
 uvicorn==0.34.3
-python-multipart==0.0.20
+python-multipart==0.0.31
 email-validator==2.2.0
 google-auth[requests]==2.63.7
+anyio==4.14.2
+starlette==1.11.2

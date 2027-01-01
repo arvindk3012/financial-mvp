@@ -37,7 +37,7 @@ class Reports(unittest.TestCase):
 
     def test_exports(self):
         from services.export_service import ExportService
-        from PyPDF2 import PdfReader
+        from pypdf import PdfReader
         frame = pd.DataFrame({'Sales':range(51), 'Cost':[1]*51})
         export = ExportService()
         workbook = export.export_data(frame, 'excel', 'sample')

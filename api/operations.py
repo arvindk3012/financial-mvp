@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from typing import Literal
 from sqlalchemy import select
-from api import billing, identity, tax
+from api import billing, identity, tax, advisor
 from api.schema import (
     Account,
     Plan,
@@ -92,10 +92,15 @@ def process(db, invoice, row, action):
 def install_operations(app, session, owner, admin, throttle):
     @app.get("/api/pricing")
     def pricing(db=Depends(session)):
+        plans = db.scalars(select(Plan).where(Plan.active).order_by(Plan.amount)).all()
+        limits = dict(
+            db.execute(
+                select(advisor.AIAllowance.tier, advisor.AIAllowance.allowance)
+            ).all()
+        )
         return dict(
-            plans=db.scalars(
-                select(Plan).where(Plan.active).order_by(Plan.amount)
-            ).all(),
+            plans=plans,
+            ai_limits={p.code: limits.get("plan:" + p.code, 30) for p in plans},
             offer=settings(db),
         )
 

@@ -24,7 +24,7 @@ for index in range(8):
     with patch('streamlit_option_menu.option_menu',side_effect=lambda **kw: kw['options'][index]), \
          patch('services.pilot.identity',return_value=('test','tester','admin')), \
          patch.object(db_connection, 'get_session', factory):
-        a=AppTest.from_file('app.py',default_timeout=45).run()
+        a=AppTest.from_file(os.path.abspath('app.py'),default_timeout=45).run()
         check(a)
         print('Checked', a.header[0].value)
         if index == 0:
@@ -67,7 +67,7 @@ with patch('streamlit_option_menu.option_menu',side_effect=lambda **kw:kw['optio
      patch('services.openai_service.OpenAIService.analyze_financial_data',
            return_value={'success':False,'error':'synthetic failure'}), \
      patch('services.openai_service.OpenAIService.__init__',return_value=None):
-    a=AppTest.from_file('app.py',default_timeout=45).run()
+    a=AppTest.from_file(os.path.abspath('app.py'),default_timeout=45).run()
     check(a)
     a.text_area(key='custom_prompt').input('Summarize costs')
     a.button(key='ai_analyze').click().run()

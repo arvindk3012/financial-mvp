@@ -1,4 +1,4 @@
-import PyPDF2
+import pypdf
 import pdfplumber
 import pandas as pd
 import re
@@ -78,7 +78,7 @@ class PDFProcessor:
         """Extract PDF metadata"""
         try:
             file_content.seek(0)
-            reader = PyPDF2.PdfReader(file_content)
+            reader = pypdf.PdfReader(file_content)
             
             metadata = {
                 "pages": len(reader.pages),
@@ -202,7 +202,7 @@ class PDFProcessor:
         
         try:
             # Extract text from all pages
-            reader = PyPDF2.PdfReader(file_content)
+            reader = pypdf.PdfReader(file_content)
             all_text = ""
             
             for page in reader.pages:

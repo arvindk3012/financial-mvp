@@ -112,6 +112,27 @@ with sync_playwright() as browser:
     page.get_by_text("Send reset link").wait_for()
     page.goto(base + "/policies", wait_until="networkidle")
     assert page.locator("article").count() == 3
+    for route in ["/", "/signup", "/login", "/demo", "/access", "/policies"]:
+        response = page.goto(base + route, wait_until="networkidle")
+        assert response.ok, route
+        for language in ["हिन्दी", "English"]:
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= innerWidth"
+            ), (route, language)
+            page.get_by_role("button", name=language, exact=True).click()
+            page.get_by_role(
+                "button",
+                name="English" if language == "हिन्दी" else "हिन्दी",
+                exact=True,
+            ).wait_for()
+    page.goto(base + "/access#invalid/bad")
+    page.get_by_role("alert").filter(has_text="Invalid link").wait_for()
+    assert not page.locator('input[type="password"]').count()
+    for kind, label in [("reset", "New password"), ("verify", "Current password")]:
+        page.goto(base + "/login", wait_until="networkidle")
+        page.goto(base + "/access#" + kind + "/" + "a" * 43)
+        page.get_by_label(label).wait_for()
+        assert "#" not in page.url
     assert not errors, errors
     client.close()
     print("Portal browser smoke passed")

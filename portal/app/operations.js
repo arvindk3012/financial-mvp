@@ -9,6 +9,12 @@ export function Pricing() {
   return (
     <section className="commerce">
       {notice}
+      <p>
+        {t(
+          "Private beta · No live charges. Free pilot includes 10 reports per month.",
+          "निजी बीटा · कोई वास्तविक शुल्क नहीं। मुफ़्त परीक्षण में हर महीने 10 रिपोर्ट शामिल हैं।",
+        )}
+      </p>
       {data?.offer.days > 0 && (
         <p>
           {data.offer.days}{" "}
@@ -29,6 +35,13 @@ export function Pricing() {
             </strong>
             <p>
               {p.quota} {t("reports per month", "रिपोर्ट प्रति माह")}
+              {data.ai_limits && (
+                <>
+                  {" "}
+                  · {data.ai_limits[p.code]}{" "}
+                  {t("AI requests/month", "एआई अनुरोध/माह")}
+                </>
+              )}
             </p>
             <a href="/signup">{t("Join the pilot", "परीक्षण में शामिल हों")}</a>
           </article>

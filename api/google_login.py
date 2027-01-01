@@ -173,6 +173,10 @@ def install(app, session, origin, login_cookie, start, welcome):
                     secrets.token_bytes(32), bcrypt.gensalt(12)
                 ).decode(),
             )
+            from api import beta
+
+            if not beta.available(db):
+                return RedirectResponse(origin + "/login?google=closed", 303)
             db.add(user)
             try:
                 db.flush()

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brand, api } from "../common";
 import { useLanguage } from "../language";
 export default function Access() {
@@ -8,9 +8,16 @@ export default function Access() {
     [done, finish] = useState(false),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const initialized = useRef(false);
   useEffect(() => {
-    const [kind, token] = location.hash.slice(1).split("/");
-    set({ kind, token });
+    if (initialized.current) return;
+    initialized.current = true;
+    const hash = location.hash;
+    const match = /^#(verify|reset)\/([A-Za-z0-9_-]{43})$/.exec(hash);
+    if (hash) history.replaceState(history.state, "", "/access");
+    set(
+      match ? { kind: match[1], token: match[2] } : { invalid: Boolean(hash) },
+    );
   }, []);
   if (!link) return null;
   const { kind, token } = link,
@@ -23,7 +30,6 @@ export default function Access() {
       const data = Object.fromEntries(new FormData(e.currentTarget));
       if (kind) {
         await api("access/" + kind, { token, ...data });
-        history.replaceState(null, "", "/access");
       } else await api("forgot", data);
       finish(true);
     } catch (err) {
@@ -48,6 +54,14 @@ export default function Access() {
             ? t("Verify email", "ईमेल सत्यापित करें")
             : t("Reset password", "पासवर्ड बदलें")}
         </h2>
+        {link.invalid && !done && (
+          <p role="alert">
+            {t(
+              "Invalid link. Request another reset below or sign in for email verification.",
+              "लिंक अमान्य है। पासवर्ड बदलने के लिए नया लिंक माँगें या ईमेल सत्यापन के लिए साइन इन करें।",
+            )}
+          </p>
+        )}
         {done ? (
           <p role="status">
             {kind

@@ -3,7 +3,13 @@ import { createContext, useContext, useEffect, useState } from "react";
 const Language = createContext(null);
 export function LanguageProvider({ children }) {
   const [hi, set] = useState(false);
-  useEffect(() => set(localStorage.getItem("locale") === "hi"), []);
+  useEffect(() => {
+    try {
+      set(localStorage.getItem("locale") === "hi");
+    } catch {
+      set(false);
+    }
+  }, []);
   useEffect(() => {
     document.documentElement.lang = hi ? "hi" : "en";
   }, [hi]);
@@ -19,7 +25,11 @@ export function LanguageProvider({ children }) {
           className="ghost"
           lang={hi ? "en" : "hi"}
           onClick={() => {
-            localStorage.setItem("locale", hi ? "en" : "hi");
+            try {
+              localStorage.setItem("locale", hi ? "en" : "hi");
+            } catch {
+              /* Session-only switching when storage is blocked. */
+            }
             set(!hi);
           }}
         >

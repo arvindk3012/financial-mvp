@@ -180,7 +180,7 @@ class Commerce(unittest.TestCase):
         self.assertEqual(a.get(path).status_code, 404)
         self.assertTrue(c.get(path).content.startswith(b"%PDF"))
         from io import BytesIO
-        from PyPDF2 import PdfReader
+        from pypdf import PdfReader
         from api.reminders import send_due
         from api.main import db_session
 

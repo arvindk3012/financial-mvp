@@ -13,15 +13,20 @@ export function GoogleButton({ link = false, referral = "" }) {
     const result = new URLSearchParams(window.location.search).get("google");
     if (result)
       fail(
-        result === "link"
+        result === "closed"
           ? t(
-              "Sign in with your password, verify your account and link Google in Settings.",
-              "पासवर्ड से प्रवेश करें, खाता सत्यापित करें और सेटिंग में Google जोड़ें।",
+              "Beta registration is closed. Existing customers can sign in.",
+              "बीटा पंजीकरण बंद है। मौजूदा ग्राहक साइन इन कर सकते हैं।",
             )
-          : t(
-              "Google sign-in failed. Try again.",
-              "Google प्रवेश विफल। फिर प्रयास करें।",
-            ),
+          : result === "link"
+            ? t(
+                "Sign in with your password, verify your account and link Google in Settings.",
+                "पासवर्ड से प्रवेश करें, खाता सत्यापित करें और सेटिंग में Google जोड़ें।",
+              )
+            : t(
+                "Google sign-in failed. Try again.",
+                "Google प्रवेश विफल। फिर प्रयास करें।",
+              ),
       );
   }, []);
   if (!data?.enabled) return null;

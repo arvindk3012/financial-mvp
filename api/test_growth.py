@@ -40,6 +40,19 @@ class Growth(unittest.TestCase):
         )
 
     @patch("api.google_login.exchange")
+    def test_google_capacity(self, exchange):
+        c = self.client()
+        path, nonce = self.oauth(c)
+        exchange.return_value = dict(
+            email="closed@example.com", sub="capacity", nonce=nonce, email_verified=True
+        )
+        with patch.dict(os.environ, PORTAL_BETA_CAP="0"):
+            self.assertIn(
+                "closed", c.get(path, follow_redirects=False).headers["location"]
+            )
+            self.assertEqual(c.get("/api/me").status_code, 401)
+
+    @patch("api.google_login.exchange")
     def test_google(self, exchange):
         c = self.client()
         path, nonce = self.oauth(c)

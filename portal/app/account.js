@@ -25,7 +25,11 @@ export default function Account({ signup = false }) {
       );
       window.location.replace("/workspace");
     } catch (e) {
-      setError(e.message);
+      setError(
+        signup && e.message.startsWith("Beta registration is closed")
+          ? tx(e.message, "बीटा पंजीकरण बंद है। मौजूदा ग्राहक साइन इन कर सकते हैं।")
+          : e.message,
+      );
       setBusy(false);
     }
   }

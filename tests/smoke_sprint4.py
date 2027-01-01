@@ -6,11 +6,11 @@ patch("dotenv.load_dotenv", return_value=False).start()
 from streamlit.testing.v1 import AppTest
 os.environ.update(V1_REQUIRE_LOGIN="0", V1_MANAGED_USERS="0", DB_HOST="127.0.0.1", DB_PORT="1")
 os.environ.pop("V1_ACCOUNTS", None)
-a=AppTest.from_file('app.py').run(timeout=45)
+a=AppTest.from_file(os.path.abspath('app.py')).run(timeout=45)
 assert not a.exception and not a.error, a.exception
 os.environ['V1_REQUIRE_LOGIN']='1'
 os.environ['V1_ACCOUNTS']=json.dumps({'test':dict(business='demo', role='reviewer',hash=bcrypt.hashpw(b'pass',bcrypt.gensalt()).decode())})
-a=AppTest.from_file('app.py').run(timeout=45)
+a=AppTest.from_file(os.path.abspath('app.py')).run(timeout=45)
 assert not a.exception and not a.header
 a.text_input[0].input('test')
 a.text_input[1].input('pass')
