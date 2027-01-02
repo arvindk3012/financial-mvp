@@ -11,6 +11,7 @@ from threading import Lock
 from typing import Literal
 
 import bcrypt
+from api import guidance
 from fastapi import (
     Depends,
     FastAPI,
@@ -317,8 +318,15 @@ def update_theme(data: ThemeUpdate, user=Depends(owner), db=Depends(db_session))
 
 
 @app.post("/api/inspect")
-def inspect_file(file: UploadFile = File(...), user=Depends(owner)):
-    frame, meta = read(file)
+def inspect_file(
+    file: UploadFile = File(...), user=Depends(owner), db=Depends(db_session)
+):
+    try:
+        frame, meta = read(file)
+    except HTTPException:
+        guidance.count(db, "file")
+        raise
+    guidance.count(db, "inspected")
     return dict(meta, preview=frame.head(3).astype(str).values.tolist())
 
 
@@ -358,6 +366,8 @@ def create_report(
     pattern: str = Form(...),
     source: str = Form(...),
     title: str = Form(..., min_length=1, max_length=100),
+    preview: bool = Form(False),
+    focus: Literal["standard", "sales", "expense", "cash"] = Form("standard"),
     accept_repeats: bool = Form(False),
     options: str = Form("{}", max_length=10000),
     user=Depends(owner),
@@ -377,14 +387,38 @@ def create_report(
         raise HTTPException(422, "Report name required.")
     if extra and kind != "ledger":
         raise HTTPException(422, "Additional factors require a ledger.")
-    data = (
-        portal_tools.extended(frame, columns, pattern, extra)
-        if extra
-        else analyze(frame, kind, columns, pattern)
-    )
+    if (focus == "cash" and kind != "bank") or (
+        focus in ("sales", "expense") and kind != "ledger"
+    ):
+        raise HTTPException(422, "Select a matching report type.")
+    try:
+        data = (
+            portal_tools.extended(frame, columns, pattern, extra)
+            if extra
+            else analyze(frame, kind, columns, pattern)
+        )
+    except HTTPException as exc:
+        errors = guidance.issues(frame, kind, columns, pattern, extra)
+        guidance.count(db, errors[0][2] if errors else "mapping")
+        if errors:
+            return JSONResponse(
+                {
+                    "detail": exc.detail,
+                    "issues": errors,
+                    "formats": guidance.formats(frame[columns[0]]),
+                },
+                422,
+            )
+        raise
+    if focus != "standard":
+        data["focus"] = focus
+    if preview:
+        return dict(total=data["total"], months=data["months"], groups=data["groups"])
     key = digest(
         json.dumps(
-            [source, kind, columns, pattern] + ([extra] if extra else []),
+            [source, kind, columns, pattern]
+            + ([extra] if extra else [])
+            + ([focus] if focus != "standard" else []),
             sort_keys=True,
         )
     )
@@ -445,3 +479,5 @@ advisor.install(app, db_session, owner, owned_report, throttle)
 
 growth.install(app, db_session, owner, ORIGIN)
 google_login.install(app, db_session, ORIGIN, COOKIE, start, growth.welcome)
+
+guidance.install(app, owner, db_session)

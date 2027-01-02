@@ -50,6 +50,8 @@ export async function api(path, body, method) {
             "Service unavailable. Check the API and try again.",
     );
     error.status = response.status;
+    error.issues = result?.issues;
+    error.formats = result?.formats;
     throw error;
   }
   return result;

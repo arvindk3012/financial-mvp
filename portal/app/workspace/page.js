@@ -33,220 +33,7 @@ import {
 } from "lucide-react";
 import { api, Brand, inr, Bars, labels } from "../common";
 
-function NewReport({ onSave, initial, manual }) {
-  const tx = useLanguage();
-  const [kind, setKind] = useState(initial),
-    [meta, setMeta] = useState(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const bank = kind === "bank";
-  const names = bank
-    ? ["Date", "Description", "Debit", "Credit"]
-    : ["Date", "Sales", "Cost", "Product"];
-  async function inspect(file) {
-    setMeta(null);
-    setError("");
-    if (!file) return;
-    if (file.size > 5000000) {
-      setError("Choose a file under 5 MB.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const form = new FormData();
-      form.set("file", file);
-      setMeta(await api("inspect", form));
-    } catch (e) {
-      if (e.status === 401) window.location.replace("/login");
-      else setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function submit(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    const form = new FormData(e.currentTarget);
-    form.set("source", meta.digest);
-    form.set("kind", kind);
-    form.set("fields", JSON.stringify(form.getAll("column")));
-    form.delete("column");
-    const options = {};
-    for (const key of ["sales", "cost", "factors"]) {
-      if (!bank && form.has(key)) options[key] = form.getAll(key);
-      form.delete(key);
-    }
-    form.set("options", JSON.stringify(options));
-    try {
-      const saved = await api("reports", form);
-      await onSave(saved.id);
-    } catch (e) {
-      if (e.status === 401) window.location.replace("/login");
-      else setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <article>
-      <h2>{tx("New report", "नई रिपोर्ट")}</h2>
-      <form onSubmit={submit}>
-        <div className="actions">
-          {["ledger", "bank"].map((k) => (
-            <button
-              type="button"
-              disabled={busy}
-              className={kind === k ? "" : "ghost"}
-              key={k}
-              onClick={() => setKind(k)}
-            >
-              {k === "bank"
-                ? tx("Bank cash flow", "बैंक नकदी प्रवाह")
-                : tx("Profit & loss", "लाभ और हानि")}
-            </button>
-          ))}
-        </div>
-        <div className="split">
-          <p>
-            {bank
-              ? tx(
-                  "One INR account with separate debit and credit fields.",
-                  "एक रुपये का खाता, डेबिट और क्रेडिट के अलग कॉलम।",
-                )
-              : tx(
-                  "One INR ledger with positive costs and no subtotal rows.",
-                  "रुपये में एक बहीखाता। लागत धनात्मक रखें और उप-योग हटाएँ।",
-                )}
-          </p>
-          <a href={bank ? "/bank.csv" : "/ledger.csv"} download>
-            {" "}
-            {tx("Sample CSV", "नमूना CSV")}{" "}
-          </a>
-        </div>
-        <label>
-          {" "}
-          {tx("Statement or ledger", "विवरण या बहीखाता")}{" "}
-          <input
-            type="file"
-            name="file"
-            required
-            accept=".csv,.xlsx"
-            onChange={(e) => inspect(e.target.files[0])}
-            disabled={busy}
-          />
-        </label>
-        <small>
-          {" "}
-          {tx(
-            "CSV or XLSX · First sheet · 5 MB · 10,000 rows. Use synthetic data.",
-            "CSV या XLSX · पहली शीट · 5 MB · 10,000 पंक्तियाँ। काल्पनिक डेटा लें।",
-          )}{" "}
-        </small>
-        {meta && (
-          <div key={kind + meta.digest}>
-            <p className="inline">
-              <CheckCircle2 />
-              {meta.rows} {tx("rows across", "पंक्तियाँ और")} {meta.columns.length}{" "}
-              {tx("columns", "कॉलम")}
-            </p>
-            <details>
-              <summary>
-                {tx("Preview first three rows", "पहली तीन पंक्तियाँ")}
-              </summary>
-              <div className="tablewrap">
-                <table>
-                  <thead>
-                    <tr>
-                      {meta.columns.map((c) => (
-                        <th key={c}>{c}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {meta.preview?.map((row, i) => (
-                      <tr key={i}>
-                        {row.map((v, j) => (
-                          <td key={j}>{v}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-            <label>
-              {tx("Report title", "रिपोर्ट का शीर्षक")}{" "}
-              <input
-                name="title"
-                required
-                maxLength={100}
-                placeholder={tx("e.g. March review", "जैसे मार्च की समीक्षा")}
-              />
-            </label>
-            <div className="fields">
-              {names.map((n) => (
-                <label key={n}>
-                  {localize(tx, n)}
-                  <select
-                    name="column"
-                    required
-                    defaultValue={
-                      manual
-                        ? ""
-                        : meta.columns.find(
-                            (c) => c.toLowerCase() === n.toLowerCase(),
-                          ) || ""
-                    }
-                  >
-                    <option value="">{tx("Choose column", "कॉलम चुनें")}</option>
-                    {meta.columns.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-            <label>
-              {" "}
-              {tx("Date format", "तारीख का प्रारूप")}{" "}
-              <select name="pattern" defaultValue={bank ? "DMY" : "ISO"}>
-                <option value="ISO">YYYY-MM-DD</option>
-                <option value="DMY">DD/MM/YYYY</option>
-                <option value="DASH">DD-MM-YYYY</option>
-                <option value="MDY">MM/DD/YYYY</option>
-              </select>
-            </label>
-            {!bank && <ExtraFields meta={meta} />}
-            {!!meta.duplicates && (
-              <label className="inline">
-                <input required type="checkbox" name="accept_repeats" />
-                {tx("I checked the", "मैंने जाँची गई")} {meta.duplicates}{" "}
-                {tx(
-                  "exact repeats in the file and want to include them.",
-                  "दोहराई गई पंक्तियाँ शामिल करने का निर्णय लिया है।",
-                )}
-              </label>
-            )}
-            <label className="inline">
-              <input required type="checkbox" />
-              {tx(
-                "I checked the source and column mapping.",
-                "मैंने स्रोत और कॉलम की जाँच कर ली है।",
-              )}{" "}
-            </label>
-            <button disabled={busy}>
-              {" "}
-              {tx("Generate report", "रिपोर्ट बनाएँ")} <ArrowRight />
-            </button>
-          </div>
-        )}
-        {busy && <p role="status">{tx("Processing…", "प्रक्रिया जारी है…")}</p>}
-        {error && <p role="alert">{error}</p>}
-      </form>
-    </article>
-  );
-}
+import NewReport, { Focus } from "./guide";
 
 function Breakdown({ name, rows, bank }) {
   const tx = useLanguage();
@@ -287,6 +74,7 @@ function Detail({ report, back, send }) {
     bank = kind === "bank";
   return (
     <>
+      <Focus data={data} />
       <button className="ghost" onClick={back}>
         <ArrowLeft /> {tx("All reports", "सभी रिपोर्ट")}{" "}
       </button>
@@ -643,6 +431,7 @@ export default function Workspace() {
               {tab === "Loan planner" && <Loan />}
               {tab === "New" && (
                 <NewReport
+                  me={me}
                   initial={initial}
                   manual={defaults(me.id).mapping === "manual"}
                   onSave={async (id) => {
@@ -669,6 +458,22 @@ export default function Workspace() {
                     {tx("Owner ·", "मालिक ·")} {me.email}
                   </p>
                   <small>ID · {me.id}</small>
+                  {!me.admin && (
+                    <details>
+                      <summary>
+                        {tx(
+                          "How to request admin access",
+                          "प्रशासक अधिकार कैसे पाएँ",
+                        )}
+                      </summary>
+                      <p>
+                        {tx(
+                          "Verify your email, then ask a configured administrator to grant access under Uploads & access. For the local Windows launcher, add this ID to the comma-separated list in %LOCALAPPDATA%\\FinancialAnalyzer-UI\\admin.txt and restart the launcher.",
+                          "ईमेल सत्यापित करें और मूल प्रशासक से अपलोड और पहुँच में अधिकार माँगें। स्थानीय विंडोज़ लॉन्चर के लिए यह आईडी admin.txt में जोड़कर लॉन्चर पुनः चलाएँ।",
+                        )}
+                      </p>
+                    </details>
+                  )}
                   <p>
                     {me.verified
                       ? tx("Email verified", "ईमेल सत्यापित")

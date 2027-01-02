@@ -45,6 +45,71 @@ class Commerce(unittest.TestCase):
         self.assertEqual(c.get("/api/me").status_code, 401)
         self.assertEqual(c.post("/api/login", json=self.auth).status_code, 200)
 
+    def test_guided_reporting(self):
+        c = self.user
+        self.verify(c)
+        uid = c.get("/api/me").json()["id"]
+        self.assertEqual(c.get("/api/admin/imports").status_code, 403)
+        os.environ["PORTAL_ADMIN_IDS"] = uid
+        guest = self.register()
+        target = guest.get("/api/me").json()["id"]
+        role = dict(target=target, grant=True)
+        url = "/api/admin/grants"
+        self.assertEqual(c.post(url, json=role).status_code, 422)
+        self.verify(guest)
+        self.assertEqual(c.post(url, json=role).status_code, 200)
+        self.assertTrue(guest.get("/api/me").json()["admin"])
+        self.assertEqual(guest.post(url, json=dict(role, grant=False)).status_code, 403)
+        self.assertEqual(c.post(url, json=dict(role, grant=False)).status_code, 200)
+        self.assertEqual(guest.get("/api/admin/imports").status_code, 403)
+        names = ["Invoice Date", "Turnover", "Expense", "Item"]
+        guide = dict(kind="ledger", headers=names, en="Check amounts", hi="जाँचें")
+        self.assertEqual(
+            c.post(
+                "/api/admin/guides", json=dict(guide, headers=["=1"] + names[1:])
+            ).status_code,
+            422,
+        )
+        self.assertEqual(c.post("/api/admin/guides", json=guide).status_code, 200)
+        self.assertEqual(guest.get("/api/guides").json()["ledger"]["headers"], names)
+        for kind, focus in [
+            ("ledger", "sales"),
+            ("ledger", "expense"),
+            ("bank", "cash"),
+        ]:
+            for fmt in ["csv", "xlsx"]:
+                sample = guest.get(f"/api/templates/{kind}/{fmt}")
+                files = {"file": ("demo." + fmt, sample.content)}
+                check = guest.post("/api/inspect", files=files).json()
+                data = dict(
+                    fields=json.dumps(check["columns"]),
+                    pattern="DASH",
+                    title="Demo",
+                    source=check["digest"],
+                    kind=kind,
+                    preview="true",
+                    focus=focus,
+                )
+                result = guest.post("/api/reports", data=data, files=files)
+                self.assertEqual(result.json()["issues"][0][0], 2)
+                self.assertEqual(len(result.json()["formats"]), 1)
+                data["pattern"] = result.json()["formats"][0]
+                view = guest.post("/api/reports", data=data, files=files)
+                self.assertEqual(
+                    view.json()["total"][2], 600000 if kind == "ledger" else 900000
+                )
+        self.assertEqual(guest.get("/api/me").json()["used"], 0)
+        self.assertEqual(guest.get("/api/reports").json(), [])
+        saved = guest.post(
+            "/api/reports", data=dict(data, preview="false"), files=files
+        ).json()
+        self.assertEqual(
+            guest.get("/api/reports/" + saved["id"]).json()["data"]["focus"], "cash"
+        )
+        panel = c.get("/api/admin/imports").json()
+        self.assertEqual(panel["counts"]["date"], 6)
+        self.assertEqual(len(panel["audit"]), 3)
+
     def test_expired_link(self):
         from api import identity
 

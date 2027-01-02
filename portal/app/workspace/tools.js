@@ -6,6 +6,7 @@ import { Download, Mail, FileSearch } from "lucide-react";
 
 export function ExtraFields({ meta }) {
   const t = useLanguage();
+  const [chosen, choose] = useState({});
   return (
     <details className="extra">
       <summary>
@@ -26,7 +27,20 @@ export function ExtraFields({ meta }) {
           <legend>{title}</legend>
           {meta.columns.map((c) => (
             <label className="inline" key={c}>
-              <input type="checkbox" name={key} value={c} />
+              <input
+                type="checkbox"
+                name={key}
+                value={c}
+                disabled={
+                  !!chosen["field:" + c] && chosen["field:" + c] !== key
+                }
+                onChange={(e) =>
+                  choose({
+                    ...chosen,
+                    ["field:" + c]: e.target.checked ? key : "",
+                  })
+                }
+              />
               {c}
             </label>
           ))}

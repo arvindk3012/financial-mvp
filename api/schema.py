@@ -242,6 +242,32 @@ class PlanChange(Portal):
     status = Column(String(16), nullable=False)
 
 
+class Guide(Portal):
+    __tablename__ = "portal_import_guides"
+    kind = Column(String(12), primary_key=True)
+    content = Column(JSON, nullable=False)
+
+
+class Grant(Portal):
+    __tablename__ = "portal_admin_grants"
+    owner = Column(String(36), ForeignKey("portal_accounts.id", ondelete="CASCADE"), primary_key=True)
+
+
+class GuideAudit(Portal):
+    __tablename__ = "portal_guide_audit"
+    id = Column(String(36), primary_key=True, default=uid)
+    at = Column(DateTime(timezone=True), default=now, nullable=False)
+    actor = Column(String(36), nullable=False)
+    action = Column(String(20), nullable=False)
+    target = Column(String(36), nullable=False)
+
+
+class ImportCount(Portal):
+    __tablename__ = "portal_import_counts"
+    code = Column(String(32), primary_key=True)
+    n = Column(BigInteger, nullable=False)
+
+
 if __name__ == "__main__":
     from database.connection import db_connection
 

@@ -1,4 +1,5 @@
 "use client";
+import { ImportAdmin } from "./workspace/guide";
 import { Change, GrowthAdmin } from "./growth";
 import { AIAdmin } from "./intelligence";
 import { useState } from "react";
@@ -356,6 +357,7 @@ export function Admin({ me }) {
           ["billing", t("Billing & refunds", "बिलिंग और वापसी")],
           ["support", t("Tickets", "टिकट")],
           ["growth", t("Partners & launch", "पार्टनर और लॉन्च")],
+          ["imports", t("Uploads & access", "अपलोड और पहुँच")],
           ["ai", t("AI controls", "एआई नियंत्रण")],
         ].map(([k, label]) => (
           <button
@@ -374,6 +376,7 @@ export function Admin({ me }) {
       {["summary", "catalog", "billing", "support"].includes(section) && (
         <Operations admin section={section} />
       )}
+      {section === "imports" && <ImportAdmin me={me} />}
       {section === "ai" && <AIAdmin />}
       {section === "catalog" && (
         <>

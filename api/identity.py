@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, delete
 from sqlalchemy.orm import object_session
-from api.schema import Account, Login, Identity, Challenge, now
+from api.schema import Account, Login, Identity, Challenge, now, Grant
 
 
 def state(user):
@@ -24,7 +24,7 @@ def verified(user):
 
 
 def is_admin(user):
-    return verified(user) and user.id in os.getenv("PORTAL_ADMIN_IDS", "").split(",")
+    return verified(user) and (user.id in os.getenv("PORTAL_ADMIN_IDS", "").split(",") or object_session(user).get(Grant, user.id) is not None)
 
 
 def administrator(user):

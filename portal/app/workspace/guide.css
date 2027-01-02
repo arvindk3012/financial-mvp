@@ -1,0 +1,100 @@
+.desk .workspace .guided {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guided fieldset {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.guided h3 {
+  margin: 24px 0 12px;
+}
+.desk .workspace .guideCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.desk .workspace .guideCards button {
+  display: block;
+  white-space: normal;
+  line-height: 1.35;
+  text-align: left;
+  padding: 14px;
+  height: auto;
+  min-width: 0;
+}
+.desk .workspace .guideCards button[aria-pressed="true"] {
+  background: #10344a;
+  color: white;
+}
+.desk .workspace .guideCards button span {
+  display: block;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 6px;
+}
+.desk .workspace .guideBox {
+  border: 1px solid #abcacb;
+  background: #effaf8;
+  color: #15354a;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 10px 0;
+}
+.desk .workspace .guided small {
+  display: block;
+  color: #385161;
+  margin: 6px 0 10px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.guided .guideScroll {
+  max-width: 100%;
+  overflow: auto;
+  max-height: 340px;
+}
+.guided .split {
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.guided .fields > * {
+  min-width: 0;
+}
+.guided button {
+  white-space: normal;
+}
+.guided details {
+  margin: 15px 0;
+}
+.guided [role="alert"] a {
+  display: block;
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .desk .workspace .guideCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desk .workspace .guideCards button {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .guideCards > *:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .guided .actions {
+    flex-wrap: wrap;
+  }
+}
+.desk .workspace .guided form > fieldset {
+  display: block;
+  border: 0;
+  padding: 0;
+}
+.desk .workspace .guided form > fieldset > .actions {
+  margin: 16px 0;
+}
