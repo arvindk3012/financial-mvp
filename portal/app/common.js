@@ -2,9 +2,19 @@
 import { useLanguage, localize } from "./language";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
 
-export function Brand() {
+export function Brand({ onOverview } = {}) {
   return (
-    <a className="brand" href="/">
+    <a
+      className="brand"
+      href={onOverview ? "/workspace" : "/"}
+      aria-label={onOverview ? "Financial Analyzer" : undefined}
+      title={onOverview ? "Financial Analyzer" : undefined}
+      onClick={onOverview && ((event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        onOverview();
+      })}
+    >
       <i>
         <ChartNoAxesColumnIncreasing size={22} strokeWidth={3} />
       </i>

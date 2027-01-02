@@ -12,6 +12,8 @@ import { Admin, Billing, Verification } from "../commerce";
 import { useState, useEffect } from "react";
 import {
   Menu,
+  PanelLeftOpen,
+  PanelLeftClose,
   FileSearch,
   Send,
   Plus,
@@ -200,6 +202,17 @@ export default function Workspace() {
   }, []);
   const [draft, preview] = useState(undefined);
   const [query, search] = useState("");
+  const [collapsed, collapse] = useState(false);
+  const sidebarKey = me && "sidebar:" + me.id;
+  useEffect(() => {
+    if (!sidebarKey) return;
+    try {
+      collapse(localStorage.getItem(sidebarKey) === "compact");
+    } catch {}
+  }, [sidebarKey]);
+  const toggleLabel = collapsed
+    ? tx("Expand sidebar", "साइडबार खोलें")
+    : tx("Collapse sidebar", "साइडबार समेटें");
   const [menu, toggle] = useState(false),
     [type, filter] = useState(""),
     [since, from] = useState(""),
@@ -259,14 +272,14 @@ export default function Workspace() {
   }
   return (
     <div
-      className="desk"
+      className={collapsed ? "desk compactRail" : "desk"}
       style={themeStyle(draft === undefined ? me?.theme : draft)}
       data-theme={
         (draft === undefined ? me?.theme : draft) ? "custom" : "default"
       }
     >
       <aside>
-        <Brand />
+        <Brand onOverview={() => show("Overview")} />
         {me && (
           <>
             <button
@@ -310,13 +323,15 @@ export default function Workspace() {
                 ][i];
                 return (
                   <button
+                    aria-label={localize(tx, n)}
+                    title={localize(tx, n)}
                     aria-pressed={tab === n}
                     className={tab === n ? "active" : ""}
                     key={n}
                     onClick={() => show(n)}
                   >
                     <Icon size={18} />
-                    {localize(tx, n)}
+                    <span>{localize(tx, n)}</span>
                   </button>
                 );
               })}
@@ -338,6 +353,24 @@ export default function Workspace() {
       </aside>
       <header>
         <nav>
+          {me && (
+            <button
+              type="button"
+              className="railToggle"
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              aria-controls="navigation"
+              aria-expanded={!collapsed}
+              onClick={() => {
+                collapse(!collapsed);
+                try {
+                  localStorage.setItem(sidebarKey, collapsed ? "full" : "compact");
+                } catch {}
+              }}
+            >
+              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </button>
+          )}
           <label className="quick">
             <Search size={18} />
             <input

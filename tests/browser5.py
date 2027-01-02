@@ -152,6 +152,18 @@ with sync_playwright() as browser:
     page.get_by_role("button", name="Subscription").click()
     page.get_by_text("2 of 10 monthly reports", exact=False).wait_for()
     page.get_by_role("button", name="Settings", exact=True).click()
+    account = page.request.get(base + "/api/me").json()["id"]
+    page.get_by_role("button", name="Collapse sidebar").click()
+    assert page.locator(".desk aside").bounding_box()["width"] < 100
+    page.reload()
+    page.get_by_role("button", name="Expand sidebar").wait_for()
+    page.get_by_role("button", name="Settings", exact=True).click()
+    page.get_by_role("link", name="Financial Analyzer", exact=True).click()
+    assert page.url == base + "/workspace"
+    assert page.get_by_role("button", name="Overview").get_attribute("aria-pressed") == "true"
+    assert page.request.get(base + "/api/me").json()["id"] == account
+    page.get_by_role("button", name="Expand sidebar").click()
+    page.get_by_role("button", name="Settings", exact=True).click()
     preset = page.get_by_role("button", name="Aurora", exact=True)
     preset.focus()
     page.keyboard.press("Enter")
@@ -182,6 +194,10 @@ with sync_playwright() as browser:
     page.get_by_text("Report history", exact=True).first.click()
     assert page.locator("button.list").count() == 2
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator(".mobileMenu").click()
+    page.get_by_role("link", name="Financial Analyzer", exact=True).click()
+    assert page.locator(".mobileMenu").get_attribute("aria-expanded") == "false"
+    assert page.request.get(base + "/api/me").json()["id"] == account
     page.locator(".mobileMenu").click()
     page.get_by_role("button", name="Support & trials").click()
     page.get_by_label("Question").fill("Help with a synthetic report")
