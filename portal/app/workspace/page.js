@@ -279,7 +279,27 @@ export default function Workspace() {
       }
     >
       <aside>
-        <Brand onOverview={() => show("Overview")} />
+        <div className="railHeading">
+          <Brand onOverview={() => show("Overview")} />
+          {me && (
+            <button
+              type="button"
+              className="railToggle"
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              aria-controls="navigation"
+              aria-expanded={!collapsed}
+              onClick={() => {
+                collapse(!collapsed);
+                try {
+                  localStorage.setItem(sidebarKey, collapsed ? "full" : "compact");
+                } catch {}
+              }}
+            >
+              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </button>
+          )}
+        </div>
         {me && (
           <>
             <button
@@ -353,24 +373,6 @@ export default function Workspace() {
       </aside>
       <header>
         <nav>
-          {me && (
-            <button
-              type="button"
-              className="railToggle"
-              aria-label={toggleLabel}
-              title={toggleLabel}
-              aria-controls="navigation"
-              aria-expanded={!collapsed}
-              onClick={() => {
-                collapse(!collapsed);
-                try {
-                  localStorage.setItem(sidebarKey, collapsed ? "full" : "compact");
-                } catch {}
-              }}
-            >
-              {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            </button>
-          )}
           <label className="quick">
             <Search size={18} />
             <input

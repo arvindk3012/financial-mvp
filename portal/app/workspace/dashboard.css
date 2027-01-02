@@ -1026,19 +1026,45 @@ body:has(.desk[data-theme="custom"]) .locale {
   }
 }
 
-.desk nav .railToggle {
+.desk .railHeading {
+  display: contents;
+}
+.desk .railToggle {
   display: none;
 }
 @media (min-width: 1051px) {
-  .desk nav .railToggle {
+  .desk .railHeading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: -5px -5px 26px;
+    gap: 4px;
+  }
+  .desk .railHeading .brand {
+    margin: 0;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .desk .railToggle {
     display: inline-flex;
+    flex: none;
+    padding: 0;
+    color: #def1f4;
+    background: transparent;
     justify-content: center;
     min-height: 44px;
     min-width: 44px;
     border-radius: 12px;
   }
-  .desk nav .quick {
-    margin-right: auto;
+  .desk .railToggle:hover,
+  .desk .railToggle:focus-visible {
+    color: white;
+    background: #ffffff20;
+  }
+  .desk.compactRail .railHeading {
+    flex-direction: column;
+    margin: 0 0 12px;
+    gap: 6px;
   }
   .desk.compactRail {
     grid-template-columns: 80px minmax(0, 1fr);
@@ -1047,7 +1073,7 @@ body:has(.desk[data-theme="custom"]) .locale {
     padding-inline: 6px;
     align-items: center;
   }
-  .desk.compactRail .brand {
+  .desk.compactRail .railHeading .brand {
     font-size: 0;
     gap: 0;
     letter-spacing: 0;

@@ -153,10 +153,17 @@ with sync_playwright() as browser:
     page.get_by_text("2 of 10 monthly reports", exact=False).wait_for()
     page.get_by_role("button", name="Settings", exact=True).click()
     account = page.request.get(base + "/api/me").json()["id"]
-    page.get_by_role("button", name="Collapse sidebar").click()
+    heading = page.locator("aside .railHeading")
+    brand = heading.locator(".brand").bounding_box()
+    toggle = heading.get_by_role("button", name="Collapse sidebar")
+    box = toggle.bounding_box()
+    assert brand["x"] + brand["width"] <= box["x"]
+    assert abs(brand["y"] + brand["height"]/2 - box["y"] - box["height"]/2) < 2
+    assert box["x"] + box["width"] <= page.locator("aside").bounding_box()["width"] + page.locator("aside").bounding_box()["x"]
+    toggle.click()
     assert page.locator(".desk aside").bounding_box()["width"] < 100
     page.reload()
-    page.get_by_role("button", name="Expand sidebar").wait_for()
+    heading.get_by_role("button", name="Expand sidebar").wait_for()
     page.get_by_role("button", name="Settings", exact=True).click()
     page.get_by_role("link", name="Financial Analyzer", exact=True).click()
     assert page.url == base + "/workspace"
