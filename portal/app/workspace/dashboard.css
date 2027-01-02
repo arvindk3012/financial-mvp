@@ -959,11 +959,14 @@ body:has(.desk[data-theme="custom"]) .locale {
   width: 70%;
 }
 .desk .snapshot .report-picker label {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .desk .snapshot .report-picker select {
+  flex: 1;
+  min-width: 0;
   margin: 0;
 }
 @media (max-width: 740px) {
