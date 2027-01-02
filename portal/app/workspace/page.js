@@ -1,4 +1,5 @@
 "use client";
+import ThemeEditor, { themeStyle } from "./theme";
 import Overview from "./overview";
 import "./dashboard.css";
 import { Welcome, Referrals } from "../growth";
@@ -350,6 +351,7 @@ export default function Workspace() {
     window.addEventListener("pageshow", check);
     return () => window.removeEventListener("pageshow", check);
   }, []);
+  const [draft, preview] = useState(undefined);
   const [query, search] = useState("");
   function show(name) {
     search("");
@@ -386,7 +388,13 @@ export default function Workspace() {
     }
   }
   return (
-    <div className="desk">
+    <div
+      className="desk"
+      style={themeStyle(draft === undefined ? me?.theme : draft)}
+      data-theme={
+        (draft === undefined ? me?.theme : draft) ? "custom" : "default"
+      }
+    >
       <aside>
         <Brand />
         {me && (
@@ -519,6 +527,17 @@ export default function Workspace() {
                 <Detail report={detail} back={() => show("Report history")} />
               )}
               {tab === "Support & trials" && <Operations />}
+              {tab === "Settings" && (
+                <ThemeEditor
+                  saved={me.theme}
+                  draft={draft}
+                  preview={preview}
+                  commit={(theme) => {
+                    setMe((current) => ({ ...current, theme }));
+                    preview(undefined);
+                  }}
+                />
+              )}
               {tab === "Settings" && (
                 <article>
                   <h2>{tx("Business settings", "व्यवसाय सेटिंग")}</h2>

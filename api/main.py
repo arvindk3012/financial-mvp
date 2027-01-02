@@ -29,7 +29,10 @@ from sqlalchemy.exc import IntegrityError
 
 from api import beta
 from database.connection import db_connection
-from api.schema import Account, Login, Report, now
+from api.schema import Account, Login, Report, WorkspaceTheme, now
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import object_session
+from typing import Annotated
 from api import identity, billing, routes, advisor, growth, google_login
 from api.analysis import analyze, export_data, read, LIMIT
 
@@ -130,9 +133,11 @@ def owner(request: Request, db=Depends(db_session)):
 
 
 def summary(user):
+    theme = object_session(user).get(WorkspaceTheme, user.id)
     terms = billing.current(user)
     count = user.used if user.usage_month == now().strftime("%Y-%m") else 0
     return dict(
+        theme=theme.palette if theme else None,
         email=user.email,
         business=user.business,
         id=user.id,
@@ -281,6 +286,32 @@ def rename(data: Business, user=Depends(owner), db=Depends(db_session)):
     user.business = data.business
     db.commit()
     return summary(user)
+
+
+HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class Gradient(BaseModel, extra="forbid"):
+    colors: list[HexColor] = Field(min_length=3, max_length=3)
+    angle: int = Field(strict=True, ge=0, le=360)
+
+
+class ThemeUpdate(BaseModel, extra="forbid"):
+    theme: Gradient | None
+
+
+@app.patch("/api/me/theme")
+def update_theme(data: ThemeUpdate, user=Depends(owner), db=Depends(db_session)):
+    palette = data.theme.model_dump() if data.theme else None
+    if palette is None:
+        db.execute(delete(WorkspaceTheme).where(WorkspaceTheme.owner == user.id))
+    else:
+        stmt = insert(WorkspaceTheme).values(owner=user.id, palette=palette)
+        db.execute(stmt.on_conflict_do_update(
+            index_elements=[WorkspaceTheme.owner], set_={"palette": palette}
+        ))
+    db.commit()
+    return {"theme": palette}
 
 
 @app.post("/api/inspect")

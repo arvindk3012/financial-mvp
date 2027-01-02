@@ -92,6 +92,19 @@ with sync_playwright() as browser:
     page.get_by_role("button", name="Subscription").click()
     page.get_by_text("2 of 10 monthly reports", exact=False).wait_for()
     page.get_by_role("button", name="Settings", exact=True).click()
+    page.get_by_role("button", name="Aurora", exact=True).click()
+    page.get_by_label("Start colour").fill("#8855aa")
+    page.get_by_label("Gradient direction").fill("85")
+    page.get_by_role("button", name="Save theme").click()
+    page.get_by_text("Theme saved", exact=True).wait_for()
+    page.reload()
+    page.get_by_role("button", name="Settings", exact=True).click()
+    assert page.get_by_label("Start colour").input_value() == "#8855aa"
+    assert page.get_by_label("Gradient direction").input_value() == "85"
+    page.get_by_role("button", name="Reset to default").click()
+    page.get_by_role("button", name="Save theme").click()
+    page.get_by_text("Theme saved", exact=True).wait_for()
+    assert page.locator(".desk").get_attribute("data-theme") == "default"
     page.get_by_label("Business name").fill("Updated pilot")
     page.get_by_role("button", name="Save changes").click()
     page.get_by_text("Updated pilot", exact=True).wait_for()

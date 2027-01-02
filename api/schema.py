@@ -227,6 +227,12 @@ class GoogleFlow(Portal):
     expires = Column(DateTime(timezone=True), nullable=False, index=True)
 
 
+class WorkspaceTheme(Portal):
+    __tablename__ = "portal_workspace_themes"
+    owner = Column(String(36), ForeignKey("portal_accounts.id", ondelete="CASCADE"), primary_key=True)
+    palette = Column(JSON, nullable=False)
+
+
 class PlanChange(Portal):
     __tablename__ = "portal_plan_changes"
     sub = Column(String(36), ForeignKey("portal_subscriptions.id"), primary_key=True)

@@ -105,6 +105,22 @@ class PortalChecks(unittest.TestCase):
         body = self.user.get("/api/reports/" + bank.json()["id"]).text
         self.assertNotIn("Client payment", body)
 
+    def test_theme_is_private_and_validated(self):
+        path = "/api/me/theme"
+        other = self.register()
+        palette = {"colors": ["#12AB34", "#004488", "#ff9900"], "angle": 135}
+        def save(theme):
+            return self.user.patch(path, json={"theme": theme})
+        self.assertEqual(save(palette).json()["theme"], palette)
+        self.assertIsNone(other.get("/api/me").json()["theme"])
+        for change in [{"angle": 361}, {"angle": True}, {"colors": ["#ffffff"]},
+                       {"colors": ["#aaaaaa", "url(test)", "#ffffff"]}, {"owner":"other"}]:
+            self.assertEqual(save(palette | change).status_code, 422)
+        self.assertEqual(self.user.get("/api/me").json()["theme"], palette)
+        self.assertEqual(save(palette | {"angle": 90}).json()["theme"]["angle"], 90)
+        self.assertEqual(save(None).status_code, 200)
+        self.assertIsNone(self.user.get("/api/me").json()["theme"])
+
     def test_session(self):
         token = self.user.cookies[COOKIE]
         self.assertEqual(
