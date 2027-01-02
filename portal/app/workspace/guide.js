@@ -224,6 +224,18 @@ export default function NewReport({ onSave, initial, manual, me }) {
     if (formRef.current?.elements.review)
       formRef.current.elements.review.checked = false;
   }
+  function useSingle(next) {
+    reset();
+    const cols = manual
+      ? ["", "", ""]
+      : guess(meta, standaloneFields[next], guides[next]);
+    const pattern = detect(meta.preview, meta.columns.indexOf(cols[0]));
+    map(cols);
+    recall(false);
+    warn(!pattern);
+    format(pattern || "ISO");
+    choose(next);
+  }
   async function inspect(file) {
     set(null);
     reset();
@@ -370,6 +382,7 @@ export default function NewReport({ onSave, initial, manual, me }) {
             disabled={busy}
             className={mode === k ? "" : "ghost"}
             onClick={() => {
+              if (meta && single(k) && k !== mode) return useSingle(k);
               if (k !== mode) {
                 choose(k);
                 set(null);
@@ -437,11 +450,20 @@ export default function NewReport({ onSave, initial, manual, me }) {
             )}
           </small>
           {meta && (
-            <div key={meta.digest}>
+            <div key={mode + meta.digest}>
               <h3>
                 3 · {t("Check all required fields", "सभी ज़रूरी फ़ील्ड जाँचें")} ·{" "}
                 {meta.rows} {t("rows", "पंक्तियाँ")}
               </h3>
+              {!solo && meta.columns.length < 4 && (
+                <div className="guideBox" role="status">
+                  <p>{t("This report needs four columns. Keep this file and choose the amount it contains.", "इस रिपोर्ट में चार कॉलम ज़रूरी हैं। इसी फ़ाइल के लिए राशि का प्रकार चुनें।")}</p>
+                  <div className="actions">
+                    <button type="button" onClick={() => useSingle("sales")}>{t("Use as sales", "बिक्री के रूप में लें")}</button>
+                    <button type="button" onClick={() => useSingle("expense")}>{t("Use as expenses", "खर्च के रूप में लें")}</button>
+                  </div>
+                </div>
+              )}
               <details>
                 <summary>
                   {t("Preview first three rows", "पहली तीन पंक्तियाँ")}

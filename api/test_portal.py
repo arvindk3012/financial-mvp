@@ -328,7 +328,9 @@ class PortalChecks(unittest.TestCase):
                 snap = self.user.get(url).json()["data"]
                 self.assertEqual(sum(v[0] for v in snap["groups"].values()), total)
                 self.assertEqual(other.get(url).status_code, 404)
-                self.assertEqual(self.user.post(url + "/insights", json={}).status_code, 422)
+                insights = self.user.post(url + "/insights", json={"month": "2027-01"})
+                self.assertEqual(insights.status_code, 422)
+                self.assertIn("complete ledger", insights.json()["detail"])
             for suffix in ["csv", "json", "html", "xlsx", "pdf", "pptx"]:
                 res = self.user.get(url + "/download/" + suffix)
                 self.assertEqual(res.status_code, 200)
