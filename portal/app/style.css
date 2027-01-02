@@ -935,3 +935,41 @@ article,
 .insight form.actions input[type="number"] {
   max-width: 115px;
 }
+
+/* Shared financial palette */
+:root {
+  --ink: #102e43;
+  --teal: #006f69;
+  --muted: #486475;
+  --line: #cfdfdf;
+  --mint: #72efd6;
+}
+body {
+  background:
+    radial-gradient(ellipse at 90% 8%, #d1f1ed, transparent 50%),
+    linear-gradient(135deg, #f6fbfb, #eaf1f8) fixed;
+}
+.locale {
+  background: #092439;
+}
+.btn:not(.ghost),
+form button:not(.ghost),
+.workspace > .split > button {
+  background: linear-gradient(115deg, #007b73, #075764);
+  box-shadow: 0 5px 14px #064f5521;
+}
+.btn:not(.ghost):hover,
+form button:not(.ghost):hover,
+.workspace > .split > button:hover {
+  background: #10354a;
+}
+.preview {
+  background:
+    radial-gradient(ellipse at top right, #125e68, transparent 72%), #092439;
+}
+.preview .pair div + div,
+.preview .legend span + span:before,
+.legend span + span:before,
+.pair div + div {
+  background: #efae57;
+}

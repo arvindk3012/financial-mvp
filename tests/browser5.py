@@ -70,6 +70,15 @@ with sync_playwright() as browser:
     page.get_by_label("Ask about profit", exact=False).fill("forecast")
     page.get_by_role("button", name="Ask", exact=True).click()
     page.locator(".answer").first.get_by_text("forecast", exact=True).wait_for()
+    page.get_by_role("button", name="Overview", exact=True).click()
+    page.locator(".figures").get_by_text("₹33,000", exact=True).wait_for()
+    page.get_by_label("Choose report").select_option(index=1)
+    page.locator(".figures").get_by_text("₹26,500", exact=True).wait_for()
+    page.get_by_role("searchbox").fill("cash flow")
+    page.locator("button.list").get_by_text("Bank cash flow example").wait_for()
+    assert page.locator("button.list").count() == 1
+    page.get_by_role("searchbox").fill("nonexistent")
+    page.get_by_text("No matching reports").wait_for()
     page.get_by_role("button", name="Loan planner").click()
     for field, value in [
         ("principal", "10000"),

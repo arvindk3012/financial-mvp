@@ -1,4 +1,6 @@
 "use client";
+import Overview from "./overview";
+import "./dashboard.css";
 import { Welcome, Referrals } from "../growth";
 import { Intelligence, Loan } from "../intelligence";
 import { Operations } from "../operations";
@@ -8,9 +10,15 @@ import { Admin, Billing, Verification } from "../commerce";
 import { useState, useEffect } from "react";
 import {
   Plus,
-  Gauge,
-  Layers,
+  LayoutDashboard,
+  History,
   WalletCards,
+  Settings,
+  LifeBuoy,
+  Calculator,
+  Users,
+  ShieldCheck,
+  Search,
   FileDown,
   LogOut,
   FileSpreadsheet,
@@ -342,7 +350,10 @@ export default function Workspace() {
     window.addEventListener("pageshow", check);
     return () => window.removeEventListener("pageshow", check);
   }, []);
+  const [query, search] = useState("");
   function show(name) {
+    search("");
+    window.scrollTo(0, 0);
     go(name);
     setError("");
     setMessage("");
@@ -375,10 +386,73 @@ export default function Workspace() {
     }
   }
   return (
-    <>
+    <div className="desk">
+      <aside>
+        <Brand />
+        {me && (
+          <div className="rail">
+            {[
+              "Overview",
+              "Report history",
+              "Subscription",
+              "Settings",
+              "Support & trials",
+              "Loan planner",
+              "Referrals",
+              ...(me.admin ? ["Admin"] : []),
+            ].map((n, i) => {
+              const Icon = [
+                LayoutDashboard,
+                History,
+                WalletCards,
+                Settings,
+                LifeBuoy,
+                Calculator,
+                Users,
+                ShieldCheck,
+              ][i];
+              return (
+                <button
+                  aria-pressed={tab === n}
+                  className={tab === n ? "active" : ""}
+                  key={n}
+                  onClick={() => show(n)}
+                >
+                  <Icon size={18} />
+                  {localize(tx, n)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {me && (
+          <div className="plan-note">
+            <WalletCards size={18} />
+            {me.plan}
+            <progress
+              aria-label={tx("Reports used", "उपयोग की गई रिपोर्ट")}
+              value={me.used}
+              max={me.limit}
+            />
+            {me.used} / {me.limit} {tx("reports", "रिपोर्ट")}
+          </div>
+        )}
+      </aside>
       <header>
         <nav>
-          <Brand />
+          <label className="quick">
+            <Search size={18} />
+            <input
+              type="search"
+              aria-label={tx("Search reports", "रिपोर्ट खोजें")}
+              placeholder={tx("Search reports…", "रिपोर्ट खोजें…")}
+              value={query}
+              onChange={(e) => {
+                go("Report history");
+                search(e.target.value);
+              }}
+            />
+          </label>
           <div className="actions">
             <a href="/#help">{tx("Help", "सहायता")}</a>
             <button
@@ -420,173 +494,142 @@ export default function Workspace() {
                 <Plus /> {tx("New report", "नई रिपोर्ट")}{" "}
               </button>
             </div>
-            <div className="tabs">
-              {[
-                "Overview",
-                "Report history",
-                "Subscription",
-                "Settings",
-                "Support & trials",
-                "Loan planner",
-                "Referrals",
-                ...(me.admin ? ["Admin"] : []),
-              ].map((n) => (
-                <button
-                  aria-pressed={tab === n}
-                  className={tab === n ? "active" : ""}
-                  key={n}
-                  onClick={() => show(n)}
-                >
-                  {localize(tx, n)}
-                </button>
-              ))}
-            </div>
-            {tab === "Overview" && (
-              <Welcome
-                show={show}
-                startReport={(goal) => {
-                  choose(goal);
-                  show("New");
-                }}
-              />
-            )}
-            {tab === "Referrals" && <Referrals me={me} />}
-            {tab === "Loan planner" && <Loan />}
-            {tab === "New" && (
-              <NewReport
-                initial={initial}
-                onSave={async (id) => {
-                  await refresh();
-                  await open(id);
-                }}
-              />
-            )}
-            {tab === "Report" && detail && (
-              <Detail report={detail} back={() => show("Report history")} />
-            )}
-            {tab === "Support & trials" && <Operations />}
-            {tab === "Settings" && (
-              <article>
-                <h2>{tx("Business settings", "व्यवसाय सेटिंग")}</h2>
-                <p>
-                  {tx("Owner ·", "मालिक ·")} {me.email}
-                </p>
-                <small>ID · {me.id}</small>
-                <Referrals me={me} settings />
-                <form onSubmit={save}>
-                  <label>
-                    {" "}
-                    {tx("Business name", "व्यवसाय का नाम")}{" "}
-                    <input
-                      name="business"
-                      defaultValue={me.business}
-                      required
-                      maxLength={32}
-                      pattern="[ -~]+"
-                    />
-                  </label>
-                  <button>{tx("Save changes", "बदलाव सहेजें")}</button>
-                  {message && <p role="status">{message}</p>}
-                </form>
-              </article>
-            )}
-            <Verification me={me} />
-            {tab === "Subscription" && <Billing me={me} />}
-            {tab === "Admin" && me.admin && <Admin me={me} />}
-            {tab === "Overview" && (
-              <div className="grid metrics">
-                {[
-                  ["Saved reports", reports.length],
-                  ["Reports left this month", Math.max(0, me.limit - me.used)],
-                  ["Subscription", me.plan],
-                ].map(([k, v], index) => (
-                  <article key={k}>
-                    {index === 0 ? (
-                      <Layers />
-                    ) : index === 1 ? (
-                      <Gauge />
-                    ) : (
-                      <WalletCards />
-                    )}
-                    <small>{localize(tx, k)}</small>
-                    <h3>{v}</h3>
-                    {index === 1 && (
-                      <progress
-                        aria-label={tx("Reports used", "उपयोग की गई रिपोर्ट")}
-                        value={me.used}
-                        max={me.limit}
-                      />
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
-            {["Overview", "Report history"].includes(tab) && (
-              <article>
-                <h3>
-                  {tab === "Overview"
-                    ? tx("Recent reports", "हाल की रिपोर्ट")
-                    : tx("Report history", "रिपोर्ट इतिहास")}
-                </h3>
-                {!reports.length ? (
-                  <div className="empty">
-                    <FileSpreadsheet size={38} />
-                    <h3>
-                      {tx("Start with a sample file", "नमूना फ़ाइल से शुरू करें")}
-                    </h3>
-                    <p>
+            <div className="view" key={tab}>
+              {tab === "Overview" && (
+                <Welcome
+                  show={show}
+                  startReport={(goal) => {
+                    choose(goal);
+                    show("New");
+                  }}
+                />
+              )}
+              {tab === "Referrals" && <Referrals me={me} />}
+              {tab === "Loan planner" && <Loan />}
+              {tab === "New" && (
+                <NewReport
+                  initial={initial}
+                  onSave={async (id) => {
+                    await refresh();
+                    await open(id);
+                  }}
+                />
+              )}
+              {tab === "Report" && detail && (
+                <Detail report={detail} back={() => show("Report history")} />
+              )}
+              {tab === "Support & trials" && <Operations />}
+              {tab === "Settings" && (
+                <article>
+                  <h2>{tx("Business settings", "व्यवसाय सेटिंग")}</h2>
+                  <p>
+                    {tx("Owner ·", "मालिक ·")} {me.email}
+                  </p>
+                  <small>ID · {me.id}</small>
+                  <Referrals me={me} settings />
+                  <form onSubmit={save}>
+                    <label>
                       {" "}
-                      {tx(
-                        "Use a sample ledger to check sales and costs, or a sample bank statement to review cash flow.",
-                        "बिक्री और लागत के लिए नमूना बहीखाता या नकदी प्रवाह के लिए बैंक विवरण लें।",
-                      )}{" "}
+                      {tx("Business name", "व्यवसाय का नाम")}{" "}
+                      <input
+                        name="business"
+                        defaultValue={me.business}
+                        required
+                        maxLength={32}
+                        pattern="[ -~]+"
+                      />
+                    </label>
+                    <button>{tx("Save changes", "बदलाव सहेजें")}</button>
+                    {message && <p role="status">{message}</p>}
+                  </form>
+                </article>
+              )}
+              {tab === "Overview" && (
+                <Overview me={me} reports={reports} open={open} />
+              )}
+              <Verification me={me} />
+              {tab === "Subscription" && <Billing me={me} />}
+              {tab === "Admin" && me.admin && <Admin me={me} />}
+              {["Overview", "Report history"].includes(tab) && (
+                <article>
+                  <h3>
+                    {tab === "Overview"
+                      ? tx("Recent reports", "हाल की रिपोर्ट")
+                      : tx("Report history", "रिपोर्ट इतिहास")}
+                  </h3>
+                  {query.trim() &&
+                  !reports.some((r) =>
+                    r.title.toLowerCase().includes(query.trim().toLowerCase()),
+                  ) ? (
+                    <p role="status">
+                      {tx("No matching reports", "कोई रिपोर्ट नहीं मिली")}
                     </p>
-                    <div className="actions">
-                      <a href="/ledger.csv" download>
+                  ) : !reports.length ? (
+                    <div className="empty">
+                      <FileSpreadsheet size={38} />
+                      <h3>
+                        {tx("Start with a sample file", "नमूना फ़ाइल से शुरू करें")}
+                      </h3>
+                      <p>
                         {" "}
-                        {tx("Ledger CSV", "बहीखाता CSV")}{" "}
-                      </a>
-                      <a href="/bank.csv" download>
-                        {" "}
-                        {tx("Bank CSV", "बैंक CSV")}{" "}
-                      </a>
+                        {tx(
+                          "Use a sample ledger to check sales and costs, or a sample bank statement to review cash flow.",
+                          "बिक्री और लागत के लिए नमूना बहीखाता या नकदी प्रवाह के लिए बैंक विवरण लें।",
+                        )}{" "}
+                      </p>
+                      <div className="actions">
+                        <a href="/ledger.csv" download>
+                          {" "}
+                          {tx("Ledger CSV", "बहीखाता CSV")}{" "}
+                        </a>
+                        <a href="/bank.csv" download>
+                          {" "}
+                          {tx("Bank CSV", "बैंक CSV")}{" "}
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  reports
-                    .slice(0, tab === "Overview" ? 5 : undefined)
-                    .map((r) => (
-                      <button
-                        className="list"
-                        key={r.id}
-                        onClick={() => open(r.id)}
-                      >
-                        <span>
-                          {r.title}
-                          <small>
-                            {r.kind === "ledger"
-                              ? tx("Profit & loss", "लाभ और हानि")
-                              : tx("Bank cash flow", "बैंक नकदी प्रवाह")}{" "}
-                            · {new Date(r.created).toLocaleDateString("en-IN")}
-                          </small>
-                        </span>
-                        <span>
-                          {inr(r.total[2])}
-                          <small>
-                            {r.kind === "ledger"
-                              ? tx("Profit", "लाभ")
-                              : tx("Net movement", "शुद्ध बदलाव")}
-                          </small>
-                        </span>
-                        <ArrowRight />
-                      </button>
-                    ))
-                )}
-              </article>
-            )}
+                  ) : (
+                    reports
+                      .filter((r) =>
+                        r.title
+                          .toLowerCase()
+                          .includes(query.trim().toLowerCase()),
+                      )
+                      .slice(0, tab === "Overview" ? 5 : undefined)
+                      .map((r) => (
+                        <button
+                          className="list"
+                          key={r.id}
+                          onClick={() => open(r.id)}
+                        >
+                          <span>
+                            {r.title}
+                            <small>
+                              {r.kind === "ledger"
+                                ? tx("Profit & loss", "लाभ और हानि")
+                                : tx("Bank cash flow", "बैंक नकदी प्रवाह")}{" "}
+                              ·{" "}
+                              {new Date(r.created).toLocaleDateString("en-IN")}
+                            </small>
+                          </span>
+                          <span>
+                            {inr(r.total[2])}
+                            <small>
+                              {r.kind === "ledger"
+                                ? tx("Profit", "लाभ")
+                                : tx("Net movement", "शुद्ध बदलाव")}
+                            </small>
+                          </span>
+                          <ArrowRight />
+                        </button>
+                      ))
+                  )}
+                </article>
+              )}
+            </div>
           </>
         )}
       </main>
-    </>
+    </div>
   );
 }

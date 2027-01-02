@@ -1,0 +1,434 @@
+body:has(.desk) {
+  background:
+    radial-gradient(ellipse at 0 0, #106e73, transparent 43%),
+    radial-gradient(ellipse at 100% 100%, #167f7b, transparent 48%),
+    #092439 fixed;
+}
+.desk {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 12px 18px;
+  max-width: 1680px;
+  margin: auto;
+  padding: 15px;
+  min-height: calc(100dvh - 36px);
+}
+.desk aside,
+.desk header,
+.desk .workspace {
+  border-radius: 22px;
+  border: 1px solid #ffffff30;
+  min-width: 0;
+}
+.desk aside {
+  grid-row: 1/3;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px;
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  background: linear-gradient(155deg, #ffffff10, #00142966);
+}
+.desk .brand {
+  font-size: 15px;
+  letter-spacing: -0.5px;
+  color: white;
+  gap: 7px;
+  margin: 0 auto 36px;
+}
+.desk .brand i {
+  background: #71efce20;
+  color: #72efd6;
+}
+.desk .brand small {
+  display: none;
+}
+.rail {
+  display: grid;
+  gap: 6px;
+}
+.rail button,
+.desk nav button {
+  color: #def1f4;
+  background: transparent;
+  border: 1px solid transparent;
+  justify-content: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.rail button {
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+.rail button:hover,
+.desk nav button:hover {
+  background: #ffffff16;
+}
+.rail .active,
+.rail .active:hover {
+  background: linear-gradient(105deg, #7bf1d8, #54d7cd);
+  color: #092f40;
+  font-weight: 700;
+}
+.plan-note {
+  margin-top: auto;
+  padding: 24px 14px 6px;
+  color: #cdf2ef;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.plan-note svg {
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.plan-note progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 12px 0;
+  accent-color: #77eed7;
+}
+.desk header {
+  background: #ffffff09;
+}
+.desk nav {
+  height: auto;
+  min-height: 60px;
+  width: 100%;
+  max-width: none;
+  padding: 6px 16px;
+  gap: 14px;
+}
+.desk nav a {
+  color: #c3edee;
+}
+.desk nav button {
+  padding: 8px 10px;
+}
+.quick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #041d3266;
+  color: #b6d7dc;
+  padding: 0 14px;
+  border-radius: 22px;
+  margin: 0;
+  width: min(48%, 420px);
+  min-width: 0;
+}
+.quick input {
+  background: transparent;
+  color: white;
+  border: 0;
+  box-shadow: none;
+  padding: 8px 0;
+  margin: 0;
+  font-size: 14px;
+  min-width: 0;
+}
+.quick input::placeholder {
+  color: #c0d9e0;
+}
+.desk .workspace {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: clamp(16px, 2vw, 32px);
+  background: linear-gradient(125deg, #dbf8f5eb, #d3e2f4ec 55%, #cdf3ebe6);
+}
+.desk .workspace > .split {
+  margin-bottom: 20px;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.desk .workspace > .split > div {
+  min-width: 0;
+}
+.desk .workspace > .split h2 {
+  font-size: clamp(23px, 2.1vw, 36px);
+  line-height: 1.25;
+  margin: 5px 0;
+  letter-spacing: -0.04em;
+}
+.desk .workspace > .split > button {
+  border-radius: 28px;
+  background: #0c3043;
+  white-space: nowrap;
+}
+.desk .workspace > .split > button:hover {
+  background: var(--teal);
+}
+.workspace article {
+  background: #ffffffda;
+  border: 1px solid #ffffffcc;
+  border-radius: 18px;
+  box-shadow: 0 6px 16px #102b4510;
+  min-width: 0;
+}
+.charts,
+.figures {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(235px, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.workspace .snapshot article {
+  margin: 0;
+  padding: 20px;
+}
+.workspace .snapshot h3 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.chart-title,
+.usage-key {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.chart-title select {
+  max-width: 100%;
+  width: 246px;
+  font-size: 13px;
+  border-radius: 22px;
+  padding: 7px 12px;
+  margin: 0;
+}
+.trend .plot {
+  margin: 10px 0 0;
+}
+.trend .bars {
+  height: 142px;
+}
+.trend .pair div:first-child {
+  background: linear-gradient(#18b9ae, #067976);
+}
+.trend .pair div {
+  border-radius: 7px 7px 2px 2px;
+}
+.trend .inspect {
+  margin-left: auto;
+  color: var(--teal);
+  background: transparent;
+  padding: 0;
+  border: 0;
+  min-height: 28px;
+}
+.trend .inspect:hover {
+  text-decoration: underline;
+}
+.usage {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.usage h3 {
+  text-align: left;
+}
+.ring {
+  width: 154px;
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  background: conic-gradient(#07877e var(--used), #d5eae9 0);
+  padding: 15px;
+}
+.ring > div {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  background: #fafdfe;
+  border-radius: 50%;
+}
+.ring b {
+  font-size: 30px;
+  line-height: 1.25;
+}
+.usage-key {
+  font-size: 14px;
+  padding: 0 4px;
+}
+.usage-key span:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #07877e;
+}
+.usage-key span + span:before {
+  background: #bedbd9;
+}
+.figures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.figures article {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  transition: transform 0.2s;
+}
+.figures svg {
+  padding: 7px;
+  background: #d6f6ed;
+  color: #006f69;
+  border-radius: 12px;
+}
+.figures article:nth-child(2) svg {
+  background: #ffedd4;
+  color: #994800;
+}
+.figures article:last-child svg {
+  background: #e3edff;
+  color: #315582;
+}
+.figures strong {
+  font-size: clamp(18px, 1.6vw, 27px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .view {
+    animation: arrive 0.28s ease-out;
+  }
+  .figures article:hover {
+    transform: translateY(-4px);
+  }
+  .trend .pair div {
+    animation: rise 0.5s ease-out;
+    transform-origin: bottom;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: scaleY(0);
+    }
+  }
+}
+@media (max-width: 1050px) {
+  .desk {
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 10px;
+  }
+  .desk aside {
+    position: static;
+    max-height: none;
+    padding: 12px;
+  }
+  .desk .brand {
+    margin: 0 4px 12px;
+  }
+  .rail {
+    display: flex;
+    overflow: auto;
+    padding-bottom: 4px;
+  }
+  .rail button {
+    white-space: nowrap;
+    padding: 9px 12px;
+  }
+  .plan-note {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .workspace .snapshot article {
+    padding: 14px;
+  }
+  .desk nav {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 4px;
+  }
+  .quick {
+    width: 100%;
+  }
+  .desk nav .actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .desk .workspace {
+    padding: 12px;
+  }
+  .desk .workspace > .split > button {
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+  .ring {
+    width: 126px;
+    padding: 12px;
+  }
+}
+.desk .snapshot {
+  padding: 0;
+  border: 0;
+}
+.desk .snapshot small {
+  margin: 0;
+}
+.desk nav .actions a:first-child {
+  display: flex;
+}
+.desk .view > article:has(> p:first-child + button.ghost:last-child) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+}
+.desk .view > article:has(> p:first-child + button.ghost:last-child) > p {
+  margin: 0;
+}
+@media (max-width: 740px) {
+  .desk nav .actions {
+    width: auto;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .desk nav .actions button {
+    font-size: 0;
+    gap: 0;
+    min-height: 40px;
+  }
+  .quick {
+    flex: 1;
+    min-width: 120px;
+  }
+  .trend .pair {
+    min-width: 40px;
+  }
+  .trend .bars {
+    gap: 6px;
+  }
+  .trend .pair small {
+    font-size: 10px;
+  }
+}
