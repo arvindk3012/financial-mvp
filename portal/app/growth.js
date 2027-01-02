@@ -222,7 +222,7 @@ export function Referrals({ me, settings = false }) {
   );
 }
 
-export function GrowthAdmin({ me }) {
+export function GrowthAdmin({ me, section, select }) {
   const t = useLanguage(),
     { data, run, busy, notice } = usePanel("admin/growth");
   if (!data) return notice;
@@ -236,125 +236,186 @@ export function GrowthAdmin({ me }) {
   };
   return (
     <article className="insight">
-      <h3>{t("Acquisition & retention", "ग्राहक और वापसी")}</h3>
-      {notice}
-      <div className="grid">
-        {[
-          [t("Accounts", "खाते"), data.accounts],
-          [t("Referred", "रेफरल"), data.referred],
-          [t("Setup completed", "सेटअप पूर्ण"), data.onboarded],
-          [t("Report creators", "रिपोर्ट निर्माता"), data.activated],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            <h3>{v}</h3>
-          </div>
-        ))}
-      </div>
-      <p>
-        {t(
-          "Retention shows how many of last month’s report creators created a report again. Current month is partial. Test refunds reduce the original sale month.",
-          "वापसी पिछले माह से दोबारा रिपोर्ट बनाने वाले खाते दिखाती है। चालू माह अधूरा है। रिफंड मूल बिक्री माह से घटते हैं।",
-        )}
-      </p>
-      <div className="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              {[
-                "UTC",
-                t("Signups", "पंजीकरण"),
-                t("Creators", "निर्माता"),
-                t("Retained", "वापसी"),
-                t("Buyers", "खरीदार"),
-                t("Test gross", "कुल परीक्षण"),
-                t("Test net", "शुद्ध परीक्षण"),
-                t("Credits", "क्रेडिट"),
-              ].map((k) => (
-                <th key={k}>{k}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.rows.map((r) => (
-              <tr key={r.month}>
-                <td>{r.month}</td>
-                <td>{r.joined}</td>
-                <td>{r.active}</td>
-                <td>
-                  {r.prior
-                    ? r.retained +
-                      "/" +
-                      r.prior +
-                      " (" +
-                      Math.round((100 * r.retained) / r.prior) +
-                      "%)"
-                    : "—"}
-                </td>
-                <td>{r.buyers}</td>
-                <td>{inr(r.gross)}</td>
-                <td>{inr(r.net)}</td>
-                <td>{inr(r.commission)}</td>
-              </tr>
+      {section === "summary" ? (
+        <>
+          <h3>{t("Acquisition & retention", "ग्राहक और वापसी")}</h3>
+          {notice}
+          <div className="grid">
+            {[
+              [t("Accounts", "खाते"), data.accounts],
+              [t("Referred", "रेफरल"), data.referred],
+              [t("Setup completed", "सेटअप पूर्ण"), data.onboarded],
+              [t("Report creators", "रिपोर्ट निर्माता"), data.activated],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <small>{k}</small>
+                <h3>{v}</h3>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </div>
-      <h3>{t("Affiliate applications", "एफिलिएट आवेदन")}</h3>
-      {data.partners
-        .filter((p) => p.status !== "referral")
-        .map((p) => (
-          <form
-            className="actions"
-            key={p.id + p.status + p.percent}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              const percent = Number(form.percent.value),
-                status = e.nativeEvent.submitter.value;
-              run(() => api("admin/partner/" + p.id, { percent, status }));
-            }}
-          >
-            <p>
-              {p.email} · {p.status} · {p.signups} · {inr(p.commission)}
-            </p>
-            {p.id !== me.id && (
-              <>
-                <label>
-                  {t("New signups %", "नए पंजीकरण %")}
-                  <input
-                    required
-                    type="number"
-                    name="percent"
-                    min="1"
-                    max="50"
-                    defaultValue={p.percent || 10}
-                  />
-                </label>
-                <button disabled={busy} value="approved">
-                  {t("Approve rate", "दर स्वीकारें")}
-                </button>
-                <button className="ghost" disabled={busy} value="declined">
-                  {t("Decline", "अस्वीकार")}
-                </button>
-              </>
-            )}
-          </form>
-        ))}
-      <h3>{t("Launch configuration", "लॉन्च कॉन्फ़िगरेशन")}</h3>
-      <p>
-        {t(
-          "Configuration only. Provider tests and business approval are separate.",
-          "केवल कॉन्फ़िगरेशन। प्रदाता परीक्षण और व्यावसायिक स्वीकृति अलग हैं।",
-        )}
-      </p>
-      <div className="grid">
-        {Object.entries(data.checks).map(([key, value]) => (
-          <div key={key}>
-            {labels[key]} · {value ? t("Yes", "हाँ") : t("No", "नहीं")}
           </div>
-        ))}
-      </div>
+          <div className="charts adminPlots">
+            <article className="trend">
+              <h3>{t("Signups by month", "मासिक पंजीकरण")}</h3>
+              <div className="scroll">
+                <div className="bars">
+                  {[...data.rows]
+                    .sort((a, b) => a.month.localeCompare(b.month))
+                    .map((r) => (
+                      <div className="pair" key={r.month}>
+                        <div
+                          style={{
+                            height:
+                              (100 * r.joined) /
+                                Math.max(1, ...data.rows.map((r) => r.joined)) +
+                              "%",
+                          }}
+                        />
+                        <small>{r.month.slice(2)}</small>
+                        <b>{r.joined}</b>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </article>
+            <article className="usage">
+              <h3>{t("Report adoption", "रिपोर्ट उपयोग")}</h3>
+              <div
+                className="ring"
+                style={{
+                  "--used":
+                    (100 * data.activated) / Math.max(data.accounts, 1) + "%",
+                }}
+              >
+                <div>
+                  <b>
+                    {data.accounts
+                      ? Math.round((100 * data.activated) / data.accounts) + "%"
+                      : "—"}
+                  </b>
+                  <small>
+                    {data.activated} / {data.accounts}
+                  </small>
+                </div>
+              </div>
+              <button className="ghost" onClick={() => select("customers")}>
+                {t("View accounts", "खाते देखें")}
+              </button>
+            </article>
+          </div>
+          <details>
+            <summary>
+              {t("Monthly retention & revenue", "मासिक वापसी और आय")}
+            </summary>
+            <p>
+              {t(
+                "Retention shows how many of last month’s report creators created a report again. Current month is partial. Test refunds reduce the original sale month.",
+                "वापसी पिछले माह से दोबारा रिपोर्ट बनाने वाले खाते दिखाती है। चालू माह अधूरा है। रिफंड मूल बिक्री माह से घटते हैं।",
+              )}
+            </p>
+            <div className="tablewrap">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "UTC",
+                      t("Signups", "पंजीकरण"),
+                      t("Creators", "निर्माता"),
+                      t("Retained", "वापसी"),
+                      t("Buyers", "खरीदार"),
+                      t("Test gross", "कुल परीक्षण"),
+                      t("Test net", "शुद्ध परीक्षण"),
+                      t("Credits", "क्रेडिट"),
+                    ].map((k) => (
+                      <th key={k}>{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((r) => (
+                    <tr key={r.month}>
+                      <td>{r.month}</td>
+                      <td>{r.joined}</td>
+                      <td>{r.active}</td>
+                      <td>
+                        {r.prior
+                          ? r.retained +
+                            "/" +
+                            r.prior +
+                            " (" +
+                            Math.round((100 * r.retained) / r.prior) +
+                            "%)"
+                          : "—"}
+                      </td>
+                      <td>{r.buyers}</td>
+                      <td>{inr(r.gross)}</td>
+                      <td>{inr(r.net)}</td>
+                      <td>{inr(r.commission)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          <h3>{t("Affiliate applications", "एफिलिएट आवेदन")}</h3>
+          {data.partners
+            .filter((p) => p.status !== "referral")
+            .map((p) => (
+              <form
+                className="actions"
+                key={p.id + p.status + p.percent}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const percent = Number(form.percent.value),
+                    status = e.nativeEvent.submitter.value;
+                  run(() => api("admin/partner/" + p.id, { percent, status }));
+                }}
+              >
+                <p>
+                  {p.email} · {p.status} · {p.signups} · {inr(p.commission)}
+                </p>
+                {p.id !== me.id && (
+                  <>
+                    <label>
+                      {t("New signups %", "नए पंजीकरण %")}
+                      <input
+                        required
+                        type="number"
+                        name="percent"
+                        min="1"
+                        max="50"
+                        defaultValue={p.percent || 10}
+                      />
+                    </label>
+                    <button disabled={busy} value="approved">
+                      {t("Approve rate", "दर स्वीकारें")}
+                    </button>
+                    <button className="ghost" disabled={busy} value="declined">
+                      {t("Decline", "अस्वीकार")}
+                    </button>
+                  </>
+                )}
+              </form>
+            ))}
+          <h3>{t("Launch configuration", "लॉन्च कॉन्फ़िगरेशन")}</h3>
+          <p>
+            {t(
+              "Configuration only. Provider tests and business approval are separate.",
+              "केवल कॉन्फ़िगरेशन। प्रदाता परीक्षण और व्यावसायिक स्वीकृति अलग हैं।",
+            )}
+          </p>
+          <div className="grid">
+            {Object.entries(data.checks).map(([key, value]) => (
+              <div key={key}>
+                {labels[key]} · {value ? t("Yes", "हाँ") : t("No", "नहीं")}
+              </div>
+            ))}
+          </div>
+        </>
+      )}{" "}
     </article>
   );
 }

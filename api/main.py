@@ -27,7 +27,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import select, delete
 from sqlalchemy.exc import IntegrityError
 
-from api import beta
+from api import beta, portal_tools
 from database.connection import db_connection
 from api.schema import Account, Login, Report, WorkspaceTheme, now
 from sqlalchemy.dialects.postgresql import insert
@@ -105,7 +105,7 @@ def check_request(request):
     size = request.headers.get("content-length", "")
     cap = (
         LIMIT + 64000
-        if path in ("/api/reports", "/api/inspect")
+        if path in ("/api/reports", "/api/inspect", "/api/pdf/extract", "/api/convert")
         else (256000 if webhook else 64000)
     )
     if not size.isascii() or not size.isdigit() or len(size) > 10 or int(size) > cap:
@@ -307,16 +307,19 @@ def update_theme(data: ThemeUpdate, user=Depends(owner), db=Depends(db_session))
         db.execute(delete(WorkspaceTheme).where(WorkspaceTheme.owner == user.id))
     else:
         stmt = insert(WorkspaceTheme).values(owner=user.id, palette=palette)
-        db.execute(stmt.on_conflict_do_update(
-            index_elements=[WorkspaceTheme.owner], set_={"palette": palette}
-        ))
+        db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[WorkspaceTheme.owner], set_={"palette": palette}
+            )
+        )
     db.commit()
     return {"theme": palette}
 
 
 @app.post("/api/inspect")
 def inspect_file(file: UploadFile = File(...), user=Depends(owner)):
-    return read(file)[1]
+    frame, meta = read(file)
+    return dict(meta, preview=frame.head(3).astype(str).values.tolist())
 
 
 def info(item):
@@ -356,6 +359,7 @@ def create_report(
     source: str = Form(...),
     title: str = Form(..., min_length=1, max_length=100),
     accept_repeats: bool = Form(False),
+    options: str = Form("{}", max_length=10000),
     user=Depends(owner),
     db=Depends(db_session),
 ):
@@ -366,12 +370,24 @@ def create_report(
         )
     try:
         columns = json.loads(fields)
+        extra = json.loads(options)
     except ValueError:
         raise HTTPException(422, "Review column selection.") from None
     if not title.strip() or not title.isprintable():
         raise HTTPException(422, "Report name required.")
-    data = analyze(frame, kind, columns, pattern)
-    key = digest(json.dumps([source, kind, columns, pattern]))
+    if extra and kind != "ledger":
+        raise HTTPException(422, "Additional factors require a ledger.")
+    data = (
+        portal_tools.extended(frame, columns, pattern, extra)
+        if extra
+        else analyze(frame, kind, columns, pattern)
+    )
+    key = digest(
+        json.dumps(
+            [source, kind, columns, pattern] + ([extra] if extra else []),
+            sort_keys=True,
+        )
+    )
     # Serialize quota updates and deduplicate repeated submissions, including concurrent requests.
     db.refresh(user, with_for_update=True)
     existing = db.scalar(
@@ -409,14 +425,13 @@ def report(row=Depends(owned_report)):
 
 
 @app.get("/api/reports/{report_id}/download/{fmt}")
-def download(fmt: Literal["pdf", "xlsx"], row=Depends(owned_report)):
-    mime = (
-        "application/pdf"
-        if fmt == "pdf"
-        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    )
+def download(
+    fmt: Literal["pdf", "xlsx", "html", "csv", "json", "pptx"],
+    row=Depends(owned_report),
+):
+    mime = portal_tools.MIME[fmt]
     return Response(
-        export_data(row, fmt),
+        portal_tools.render(row, fmt),
         media_type=mime,
         headers={
             "Content-Disposition": f'attachment; filename="{row.kind}-{row.id}.{fmt}"'
@@ -424,6 +439,7 @@ def download(fmt: Literal["pdf", "xlsx"], row=Depends(owned_report)):
     )
 
 
+portal_tools.install(app, owner, owned_report, throttle, db_session)
 routes.install(app, db_session, owner, ORIGIN, throttle)
 advisor.install(app, db_session, owner, owned_report, throttle)
 

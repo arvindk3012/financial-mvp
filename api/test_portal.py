@@ -109,12 +109,19 @@ class PortalChecks(unittest.TestCase):
         path = "/api/me/theme"
         other = self.register()
         palette = {"colors": ["#12AB34", "#004488", "#ff9900"], "angle": 135}
+
         def save(theme):
             return self.user.patch(path, json={"theme": theme})
+
         self.assertEqual(save(palette).json()["theme"], palette)
         self.assertIsNone(other.get("/api/me").json()["theme"])
-        for change in [{"angle": 361}, {"angle": True}, {"colors": ["#ffffff"]},
-                       {"colors": ["#aaaaaa", "url(test)", "#ffffff"]}, {"owner":"other"}]:
+        for change in [
+            {"angle": 361},
+            {"angle": True},
+            {"colors": ["#ffffff"]},
+            {"colors": ["#aaaaaa", "url(test)", "#ffffff"]},
+            {"owner": "other"},
+        ]:
             self.assertEqual(save(palette | change).status_code, 422)
         self.assertEqual(self.user.get("/api/me").json()["theme"], palette)
         self.assertEqual(save(palette | {"angle": 90}).json()["theme"]["angle"], 90)
@@ -127,11 +134,116 @@ class PortalChecks(unittest.TestCase):
         with patch.dict(os.environ, PORTAL_STAGE="private", PORTAL_BETA_EMAILS=""):
             for cap in ["", "0", "3", "2"]:
                 os.environ["PORTAL_BETA_CAP"] = cap
-                self.assertEqual(client.post("/api/register", json=payload).status_code, 403)
+                self.assertEqual(
+                    client.post("/api/register", json=payload).status_code, 403
+                )
             os.environ["PORTAL_BETA_EMAILS"] = " INVITED@example.com "
-            self.assertEqual(client.post("/api/register", json=payload).status_code, 201)
+            self.assertEqual(
+                client.post("/api/register", json=payload).status_code, 201
+            )
             os.environ["PORTAL_BETA_CAP"] = "0"
             self.assertEqual(client.get("/api/me").json()["email"], payload["email"])
+
+    def test_portal_tools(self):
+        from reportlab.pdfgen.canvas import Canvas
+        from api import identity
+
+        pdf = BytesIO()
+        doc = Canvas(pdf)
+        doc.drawString(40, 700, "Expense review")
+        doc.save()
+        res = self.user.post(
+            "/api/pdf/extract", files={"file": ("test.pdf", pdf.getvalue())}
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIn("Expense review", res.json()["pages"][0]["text"])
+        self.assertEqual(
+            self.user.post(
+                "/api/pdf/extract", files={"file": ("bad.pdf", b"%PDF-bad")}
+            ).status_code,
+            422,
+        )
+        files = {
+            "file": (
+                "ledger.csv",
+                b"Date,Product,Region,Sales,Cost,Tax,Other\n2026-01-02,=X,<b>,125,20,5,10\n",
+            )
+        }
+        check = self.user.post("/api/inspect", files=files).json()
+        self.assertEqual(len(check["preview"]), 1)
+        data = dict(
+            kind="ledger",
+            title="<demo>",
+            fields=json.dumps(["Date", "Sales", "Cost", "Product"]),
+            pattern="ISO",
+            source=check["digest"],
+            options=json.dumps(dict(cost=["Tax"], sales=["Other"], factors=["Region"])),
+        )
+        saved = self.user.post("/api/reports", files=files, data=data).json()
+        self.assertEqual(saved["total"][:3], [13500, 2500, 11000])
+        url = "/api/reports/" + saved["id"]
+        self.assertEqual(
+            self.user.get(url).json()["data"]["factors"]["Region"]["<b>"][2], 11000
+        )
+        self.assertEqual(
+            self.user.post("/api/convert?fmt=pdf", files=files).status_code, 422
+        )
+        for fmt in ["pdf", "html", "json", "csv", "xlsx"]:
+            source = (
+                {"file": ("simple.csv", Path("samples/ledger.csv").read_bytes())}
+                if fmt == "pdf"
+                else files
+            )
+            converted = self.user.post("/api/convert?fmt=" + fmt, files=source)
+            self.assertEqual(converted.status_code, 200)
+            self.assertGreater(len(converted.content), 20)
+        self.assertEqual(
+            self.user.post(
+                "/api/convert?fmt=csv&report_id=" + saved["id"], files=files
+            ).content[:2],
+            b"PK",
+        )
+        self.assertEqual(self.user.get(url + "/download/pptx").content[:2], b"PK")
+        self.assertIn("'=X", self.user.get(url + "/download/csv").text)
+        self.assertIn("&lt;demo&gt;", self.user.get(url + "/download/html").text)
+        self.assertEqual(self.user.get(url + "/download/json").json()["unit"], "paise")
+        self.assertEqual(
+            self.user.post(
+                "/api/reports",
+                files=files,
+                data=dict(data, options='{"sales":["Cost"]}'),
+            ).status_code,
+            422,
+        )
+        payload = dict(
+            subject="Review",
+            recipient=self.auth["email"],
+            formats=["csv", "pdf"],
+            chart=True,
+        )
+        self.assertEqual(self.user.post(url + "/email", json=payload).status_code, 403)
+        with patch.object(identity, "verified", return_value=True), patch.object(
+            identity, "mail_enabled", return_value=True
+        ), patch.object(identity, "send_message") as send:
+            self.assertEqual(
+                self.user.post(
+                    url + "/email", json=dict(payload, recipient="other@example.com")
+                ).status_code,
+                403,
+            )
+            self.assertEqual(
+                self.user.post(url + "/email", json=payload).status_code, 200
+            )
+            self.assertEqual(len(list(send.call_args.args[0].iter_attachments())), 2)
+        other = self.register()
+        self.assertEqual(
+            other.post(
+                "/api/convert?fmt=csv&report_id=" + saved["id"], files=files
+            ).status_code,
+            404,
+        )
+        self.assertEqual(other.post(url + "/email", json=payload).status_code, 404)
+        self.assertEqual(other.get(url + "/download/json").status_code, 404)
 
     def test_session(self):
         token = self.user.cookies[COOKIE]

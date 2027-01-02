@@ -55,7 +55,7 @@ export async function api(path, body, method) {
   return result;
 }
 
-export function Bars({ months, bank = false }) {
+export function Bars({ months, bank = false, onPick, selected }) {
   const tx = useLanguage();
   const rows = Object.entries(months).sort();
   const max = rows.reduce((m, [, v]) => Math.max(m, v[0], v[1]), 1);
@@ -73,6 +73,17 @@ export function Bars({ months, bank = false }) {
               className="pair"
               title={date + " · " + inr(vals[0]) + " / " + inr(vals[1])}
             >
+              {onPick && (
+                <button
+                  type="button"
+                  className="bar-pick"
+                  aria-pressed={date === selected}
+                  aria-label={
+                    date + " · " + inr(vals[0]) + " / " + inr(vals[1])
+                  }
+                  onClick={() => onPick(date)}
+                />
+              )}
               {[0, 1].map((i) => (
                 <div key={i} style={{ height: (100 * vals[i]) / max + "%" }} />
               ))}

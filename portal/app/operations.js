@@ -51,7 +51,7 @@ export function Pricing() {
   );
 }
 
-export function Operations({ admin = false }) {
+export function Operations({ admin = false, section }) {
   const { data, notice, busy, run } = usePanel(
     admin ? "admin/service" : "service",
   );
@@ -72,154 +72,217 @@ export function Operations({ admin = false }) {
   return (
     <div className="commerce">
       {notice}
-      {admin ? (
-        <>
-          <article>
-            <h3>{t("Sandbox analytics", "परीक्षण विश्लेषण")}</h3>
-            <div className="grid">
-              {[
-                [t("Gross sales", "कुल बिक्री"), inr(data.gross)],
-                [t("Refunded", "वापसी"), inr(data.refunded)],
-                [t("Net receipts", "शुद्ध प्राप्ति"), inr(data.net)],
-                [t("Active subscriptions", "सक्रिय सदस्यताएँ"), data.active],
-                [t("Open trial periods", "जारी परीक्षण"), data.trials],
-                [
-                  t("Open tickets", "खुले अनुरोध"),
-                  data.tickets.filter((x) => !x.closed).length,
-                ],
-              ].map(([k, v]) => (
-                <div key={k}>
-                  <small>{k}</small>
-                  <h3>{v}</h3>
-                </div>
-              ))}
-            </div>
-          </article>
-          <article>
-            <h3>{t("Free trial", "मुफ़्त परीक्षण")}</h3>
-            <form
-              key={JSON.stringify(data.offer)}
-              onSubmit={submit("admin/offer", (d) => ({
-                days: +d.days,
-                quota: +d.quota,
-              }))}
-            >
+      {(!admin || section === "support") && (
+        <article>
+          <h3>{t("Support tickets", "सहायता अनुरोध")}</h3>
+          {!admin && (
+            <form onSubmit={submit("service/tickets")}>
               <label>
                 {t(
-                  "Days (0 disables new trials)",
-                  "दिन (0 नए परीक्षण बंद करता है)",
+                  "Question · Leave out financial data and passwords",
+                  "प्रश्न · वित्तीय जानकारी और पासवर्ड न दें",
                 )}
-                <input
-                  name="days"
-                  type="number"
-                  min="0"
-                  max="90"
-                  defaultValue={data.offer.days}
-                  required
-                />
+                <textarea required name="text" maxLength={1500} />
               </label>
-              <label>
-                {t("Monthly report limit", "मासिक रिपोर्ट सीमा")}
-                <input
-                  name="quota"
-                  type="number"
-                  min="10"
-                  max="10000"
-                  defaultValue={data.offer.quota}
-                  required
-                />
-              </label>
-              {save}
+              <button disabled={busy}>{t("Send question", "प्रश्न भेजें")}</button>
             </form>
-          </article>
-          <article>
-            <h3>{t("Test refund requests", "परीक्षण वापसी अनुरोध")}</h3>
-            {data.refunds.map((r) => (
-              <div key={r.id}>
-                <p>
-                  {r.buyer} · {r.payment} · {inr(r.amount)} · {r.status}{" "}
-                  {r.remote}
-                </p>
-                <p>{r.reason}</p>
-                <div className="actions">
-                  {(r.status === "requested"
-                    ? ["approve", "reject"]
-                    : r.status === "pending"
-                      ? ["refresh"]
-                      : []
-                  ).map((action) => (
-                    <button
-                      key={action}
-                      disabled={busy}
-                      onClick={() =>
-                        confirm(
-                          action +
-                            " · " +
-                            r.payment +
-                            " · " +
-                            inr(r.amount) +
-                            "?",
-                        ) &&
-                        run(() =>
-                          api("admin/refunds/" + r.id + "/" + action, {}),
-                        )
-                      }
-                    >
-                      {t(
-                        action,
-                        {
-                          approve: "स्वीकृत करें",
-                          reject: "अस्वीकार करें",
-                          refresh: "स्थिति देखें",
-                        }[action],
-                      )}
-                    </button>
-                  ))}
-                </div>
+          )}
+          {data.tickets.map((item) => (
+            <div key={item.id}>
+              <p>
+                {admin && item.email} ·{" "}
+                {item.closed ? t("Closed", "बंद") : t("Open", "खुला")}
+              </p>
+              <b>{item.question}</b>
+              <p>{item.reply}</p>
+              {admin && (
+                <form
+                  key={JSON.stringify(item)}
+                  onSubmit={submit("admin/tickets/" + item.id, (d) => ({
+                    ...d,
+                    closed: !!d.closed,
+                  }))}
+                >
+                  <label>
+                    {t("Response", "उत्तर")}
+                    <textarea
+                      name="text"
+                      defaultValue={item.reply}
+                      required
+                      maxLength={1500}
+                    />
+                  </label>
+                  <label className="inline">
+                    <input
+                      type="checkbox"
+                      name="closed"
+                      defaultChecked={item.closed}
+                    />
+                    {t("Resolved", "हल किया गया")}
+                  </label>
+                  {save}
+                </form>
+              )}
+            </div>
+          ))}
+        </article>
+      )}
+      {admin ? (
+        <>
+          {section === "summary" && (
+            <article>
+              <h3>{t("Sandbox analytics", "परीक्षण विश्लेषण")}</h3>
+              <div className="grid">
+                {[
+                  [t("Gross sales", "कुल बिक्री"), inr(data.gross)],
+                  [t("Refunded", "वापसी"), inr(data.refunded)],
+                  [t("Net receipts", "शुद्ध प्राप्ति"), inr(data.net)],
+                  [t("Active subscriptions", "सक्रिय सदस्यताएँ"), data.active],
+                  [t("Open trial periods", "जारी परीक्षण"), data.trials],
+                  [
+                    t("Open tickets", "खुले अनुरोध"),
+                    data.tickets.filter((x) => !x.closed).length,
+                  ],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <small>{k}</small>
+                    <h3>{v}</h3>
+                  </div>
+                ))}
               </div>
-            ))}
-          </article>
+            </article>
+          )}
+          {section === "catalog" && (
+            <article>
+              <h3>{t("Free trial", "मुफ़्त परीक्षण")}</h3>
+              <form
+                key={JSON.stringify(data.offer)}
+                onSubmit={submit("admin/offer", (d) => ({
+                  days: +d.days,
+                  quota: +d.quota,
+                }))}
+              >
+                <label>
+                  {t(
+                    "Days (0 disables new trials)",
+                    "दिन (0 नए परीक्षण बंद करता है)",
+                  )}
+                  <input
+                    name="days"
+                    type="number"
+                    min="0"
+                    max="90"
+                    defaultValue={data.offer.days}
+                    required
+                  />
+                </label>
+                <label>
+                  {t("Monthly report limit", "मासिक रिपोर्ट सीमा")}
+                  <input
+                    name="quota"
+                    type="number"
+                    min="10"
+                    max="10000"
+                    defaultValue={data.offer.quota}
+                    required
+                  />
+                </label>
+                {save}
+              </form>
+            </article>
+          )}
+          {section === "billing" && (
+            <article>
+              <h3>{t("Test refund requests", "परीक्षण वापसी अनुरोध")}</h3>
+              {data.refunds.map((r) => (
+                <div key={r.id}>
+                  <p>
+                    {r.buyer} · {r.payment} · {inr(r.amount)} · {r.status}{" "}
+                    {r.remote}
+                  </p>
+                  <p>{r.reason}</p>
+                  <div className="actions">
+                    {(r.status === "requested"
+                      ? ["approve", "reject"]
+                      : r.status === "pending"
+                        ? ["refresh"]
+                        : []
+                    ).map((action) => (
+                      <button
+                        key={action}
+                        disabled={busy}
+                        onClick={() =>
+                          confirm(
+                            action +
+                              " · " +
+                              r.payment +
+                              " · " +
+                              inr(r.amount) +
+                              "?",
+                          ) &&
+                          run(() =>
+                            api("admin/refunds/" + r.id + "/" + action, {}),
+                          )
+                        }
+                      >
+                        {t(
+                          action,
+                          {
+                            approve: "स्वीकृत करें",
+                            reject: "अस्वीकार करें",
+                            refresh: "स्थिति देखें",
+                          }[action],
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </article>
+          )}
         </>
       ) : (
         <>
-          <article>
-            <h3>{t("Trial access", "परीक्षण सुविधा")}</h3>
-            {data.expires ? (
-              <p>
-                {t("Trial end date", "परीक्षण समाप्ति")} ·{" "}
-                {data.expires.slice(0, 10)} UTC
-              </p>
-            ) : data.eligible && data.offer.days > 0 ? (
-              <>
+          {!admin && (
+            <article>
+              <h3>{t("Trial access", "परीक्षण सुविधा")}</h3>
+              {data.expires ? (
                 <p>
-                  {data.offer.quota}{" "}
+                  {t("Trial end date", "परीक्षण समाप्ति")} ·{" "}
+                  {data.expires.slice(0, 10)} UTC
+                </p>
+              ) : data.eligible && data.offer.days > 0 ? (
+                <>
+                  <p>
+                    {data.offer.quota}{" "}
+                    {t(
+                      "reports/month · No automatic charge",
+                      "रिपोर्ट प्रति माह · स्वतः भुगतान नहीं",
+                    )}
+                  </p>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await api("service/trial", {});
+                        location.reload();
+                      })
+                    }
+                  >
+                    {t("Start free trial", "मुफ़्त परीक्षण शुरू करें")} ·{" "}
+                    {data.offer.days} {t("days", "दिन")}
+                  </button>
+                </>
+              ) : (
+                <p>
                   {t(
-                    "reports/month · No automatic charge",
-                    "रिपोर्ट प्रति माह · स्वतः भुगतान नहीं",
+                    "No trial available for this account.",
+                    "इस खाते के लिए परीक्षण उपलब्ध नहीं है।",
                   )}
                 </p>
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      await api("service/trial", {});
-                      location.reload();
-                    })
-                  }
-                >
-                  {t("Start free trial", "मुफ़्त परीक्षण शुरू करें")} ·{" "}
-                  {data.offer.days} {t("days", "दिन")}
-                </button>
-              </>
-            ) : (
-              <p>
-                {t(
-                  "No trial available for this account.",
-                  "इस खाते के लिए परीक्षण उपलब्ध नहीं है।",
-                )}
-              </p>
-            )}
-          </article>
+              )}
+            </article>
+          )}
           <article>
             <h3>{t("Billing profile", "बिलिंग विवरण")}</h3>
             <p>
@@ -294,59 +357,6 @@ export function Operations({ admin = false }) {
           )}
         </>
       )}
-      <article>
-        <h3>{t("Support tickets", "सहायता अनुरोध")}</h3>
-        {!admin && (
-          <form onSubmit={submit("service/tickets")}>
-            <label>
-              {t(
-                "Question · Leave out financial data and passwords",
-                "प्रश्न · वित्तीय जानकारी और पासवर्ड न दें",
-              )}
-              <textarea required name="text" maxLength={1500} />
-            </label>
-            <button disabled={busy}>{t("Send question", "प्रश्न भेजें")}</button>
-          </form>
-        )}
-        {data.tickets.map((item) => (
-          <div key={item.id}>
-            <p>
-              {admin && item.email} ·{" "}
-              {item.closed ? t("Closed", "बंद") : t("Open", "खुला")}
-            </p>
-            <b>{item.question}</b>
-            <p>{item.reply}</p>
-            {admin && (
-              <form
-                key={JSON.stringify(item)}
-                onSubmit={submit("admin/tickets/" + item.id, (d) => ({
-                  ...d,
-                  closed: !!d.closed,
-                }))}
-              >
-                <label>
-                  {t("Response", "उत्तर")}
-                  <textarea
-                    name="text"
-                    defaultValue={item.reply}
-                    required
-                    maxLength={1500}
-                  />
-                </label>
-                <label className="inline">
-                  <input
-                    type="checkbox"
-                    name="closed"
-                    defaultChecked={item.closed}
-                  />
-                  {t("Resolved", "हल किया गया")}
-                </label>
-                {save}
-              </form>
-            )}
-          </div>
-        ))}
-      </article>
     </div>
   );
 }

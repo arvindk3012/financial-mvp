@@ -16,7 +16,9 @@ def verify_recovery(page, email, password):
                 if not any(to["Address"] == email for to in item["To"]):
                     continue
                 body = page.request.get(inbox + "/message/" + item["ID"]).json()["Text"]
-                link = re.search(re.escape(base + "/access#" + kind + "/") + r"[\w-]{43}", body)
+                link = re.search(
+                    re.escape(base + "/access#" + kind + "/") + r"[\w-]{43}", body
+                )
                 if link:
                     page.goto(base + "/login", wait_until="networkidle")
                     page.goto(link.group())
@@ -52,3 +54,14 @@ def verify_recovery(page, email, password):
     confirm(replacement)
     login(replacement)
     print("SMTP verification, recovery and session revocation passed")
+    page.locator(".mobileMenu").click()
+    page.get_by_role("button", name="Export & email", exact=True).click()
+    page.get_by_label("Include monthly net chart").check()
+    page.get_by_role("button", name="Send report", exact=True).click()
+    page.get_by_text("Report submitted to the mail server.").wait_for()
+    messages = page.request.get(inbox + "/messages").json()["messages"]
+    assert any(
+        item["Attachments"] and any(to["Address"] == email for to in item["To"])
+        for item in messages
+    )
+    print("Synthetic report delivery with attachment passed")

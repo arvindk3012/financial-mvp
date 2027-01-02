@@ -582,3 +582,443 @@ body:has(.desk[data-theme="custom"]) .locale {
     repeating-linear-gradient(135deg, #ffffff55 0 2px, transparent 2px 6px),
     color-mix(in srgb, var(--middle) 77%, #062033);
 }
+
+/* The onboarding panel owns both the surface and the foreground. */
+.desk .workspace article.welcome {
+  background:
+    radial-gradient(ellipse at 95% 0%, #12665f, transparent 70%),
+    linear-gradient(120deg, #102840, #073951);
+  color: #fff;
+  padding: clamp(18px, 2.2vw, 32px);
+  margin: 0 0 16px;
+}
+.desk .welcome :is(p, small, a) {
+  color: #e2fffa;
+}
+.desk .welcome .ghost {
+  color: #103043;
+  background: white;
+}
+.desk .welcome .split {
+  align-items: center;
+  flex-direction: row;
+}
+.desk .welcome h3 {
+  font-size: clamp(21px, 2vw, 29px);
+  line-height: 1.25;
+}
+.desk .welcome .actions button:not(.ghost) {
+  background: #97f6df;
+  color: #103043;
+}
+.desk :is(button, a, summary, input, select):focus-visible {
+  outline: 3px solid #137f93;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+.mobileMenu {
+  display: none;
+}
+.desk .workspace {
+  overflow-wrap: anywhere;
+}
+.workspace
+  :is(.actions, .report-picker, .period-control, .admin-menu, .filters) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.workspace :is(.admin-menu, .report-picker, .period-control, .filters) {
+  margin: 0 0 15px;
+}
+.desk .workspace .report-picker,
+.filters {
+  align-items: end;
+}
+.report-picker label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.report-picker select,
+.filters :is(input, select),
+.period-control select {
+  margin: 4px 0 0;
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+}
+.filters label {
+  flex: 1 1 150px;
+  margin: 0;
+}
+.period-control select {
+  width: auto;
+  margin: 0;
+}
+.period-control details {
+  margin-left: auto;
+  max-width: 100%;
+}
+.desk .workspace summary {
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 650;
+  padding: 12px 4px;
+}
+.desk .workspace summary svg {
+  vertical-align: middle;
+}
+.desk .workspace pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 340px;
+  overflow: auto;
+}
+.desk .workspace fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  margin: 10px 0;
+}
+.desk .workspace .theme-editor fieldset {
+  display: block;
+  border: 0;
+  padding: 0;
+}
+.desk .workspace input[type="file"] {
+  padding: 22px 14px;
+  background: #f3fafa;
+  border: 2px dashed #8ab8b7;
+}
+.desk .workspace input[type="file"]::file-selector-button {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px;
+  color: white;
+  background: #135660;
+  cursor: pointer;
+}
+.desk .workspace .charts > article:only-child {
+  grid-column: 1/-1;
+}
+.desk .figures strong {
+  font-size: clamp(20px, 1.85vw, 32px);
+}
+.desk .figures article {
+  gap: 4px;
+  position: relative;
+}
+.desk .figures article:nth-child(3) {
+  background: #12344b;
+  color: white;
+}
+.desk .figures article:nth-child(3) small {
+  color: #d3f6f1;
+}
+.desk .figures article:nth-child(3) svg {
+  background: #215160;
+  color: #9ef5dc;
+}
+.desk .trend .bars {
+  height: 177px;
+}
+.desk .trend .pair .bar-pick {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  z-index: 1;
+  min-height: 0;
+}
+.desk .bar-pick:is(:hover, [aria-pressed="true"]) {
+  outline: 2px solid #247c83;
+  outline-offset: -1px;
+}
+.distribution {
+  display: flex;
+  gap: 8px;
+  text-align: left;
+  align-items: center;
+  font-size: 13px;
+}
+.distribution i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.distribution b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.desk .usage .ring {
+  width: 134px;
+  height: 134px;
+}
+.desk .admin-menu {
+  border-radius: 16px;
+  background: #f6ffffaa;
+  padding: 6px;
+}
+.desk .admin-menu button {
+  margin: 0;
+  flex: auto;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 0;
+  font-size: 13px;
+  background: transparent;
+}
+.desk .admin-menu button:is(:hover, [aria-pressed="true"]) {
+  background: var(--ink);
+  color: white;
+}
+.workspace .adminPlots {
+  margin-top: 14px;
+}
+.workspace .adminPlots .pair {
+  min-width: 48px;
+}
+.adminPlots .pair b {
+  position: absolute;
+  top: -19px;
+  font-size: 12px;
+}
+.adminPlots .bars {
+  margin-top: 30px;
+}
+.workspace .adminPlots .pair small {
+  font-size: 11px;
+}
+.workspace .jumps {
+  margin-top: 16px;
+}
+.jumps a {
+  background: white;
+  padding: 10px 15px;
+  border-radius: 24px;
+}
+.workspace :is(input, textarea, select) {
+  color: var(--ink);
+}
+.desk .workspace .commerce p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .desk aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .desk .brand {
+    margin: 0;
+  }
+  .mobileMenu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    padding: 10px 13px;
+    border-radius: 12px;
+    background: #dffff6;
+    color: #073646;
+  }
+  .rail {
+    display: none;
+  }
+  .rail.expanded {
+    display: grid;
+    grid-column: 1/-1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 8px 0;
+  }
+  .rail button {
+    white-space: normal;
+    text-align: left;
+    min-height: 46px;
+    gap: 7px;
+    padding: 8px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .rail button svg {
+    flex-shrink: 0;
+  }
+  .desk header nav {
+    min-height: 48px;
+  }
+}
+@media (max-width: 740px) {
+  .desk {
+    padding: 6px;
+    gap: 6px;
+  }
+  .desk .workspace article {
+    padding: 16px;
+  }
+  .desk .workspace .figures article {
+    padding: 13px;
+  }
+  .desk .workspace > .split {
+    margin-bottom: 12px;
+  }
+  .desk .workspace > .split .kicker {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+  .desk .workspace > .split h2 {
+    font-size: 21px;
+  }
+  .desk .workspace .split {
+    gap: 10px;
+  }
+  .desk .workspace .actions {
+    align-items: stretch;
+    flex-direction: row;
+  }
+  .desk .workspace .actions > * {
+    flex: auto;
+    justify-content: center;
+  }
+  .desk .workspace .actions :is(input, select) {
+    max-width: 100%;
+  }
+  .desk .workspace .filters label {
+    flex: 1 1 125px;
+    min-width: 0;
+  }
+  .desk .report-picker label {
+    flex-basis: 100%;
+  }
+  .desk .period-control details {
+    margin-left: 0;
+  }
+  .desk .admin-menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .desk .admin-menu button {
+    padding: 6px;
+    white-space: normal;
+  }
+  .desk .workspace :is(button, .btn) {
+    min-height: 44px;
+  }
+  .desk .workspace :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .desk .workspace .figures strong {
+    font-size: 19px;
+  }
+  .desk .workspace .trend .pair {
+    min-width: 54px;
+  }
+  .desk .workspace .trend .bars {
+    height: 145px;
+  }
+  .desk .workspace .trend .pair small {
+    font-size: 11px;
+  }
+  .desk .workspace .tablewrap {
+    max-width: 100%;
+  }
+  .desk .workspace .list {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .desk .workspace .list span {
+    min-width: 0;
+  }
+  .desk .workspace .list small {
+    line-height: 1.4;
+  }
+}
+.workspace .admin-menu + .insight > .grid,
+.workspace .admin-menu ~ .insight > .grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.workspace .adminPlots .pair {
+  min-width: 33px;
+}
+.workspace .adminPlots .bars {
+  gap: 8px;
+}
+.workspace .adminPlots .pair div {
+  width: 70%;
+}
+.desk .snapshot .report-picker label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desk .snapshot .report-picker select {
+  margin: 0;
+}
+@media (max-width: 740px) {
+  .workspace .admin-menu ~ .insight > .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace .adminPlots .pair {
+    min-width: 44px;
+  }
+  .desk .snapshot .report-picker label {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
+  .desk .snapshot .report-picker select {
+    margin-top: 5px;
+  }
+  .desk .snapshot .period-control {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+  }
+  .desk .snapshot .period-control details {
+    margin: 0;
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .desk .snapshot .period-control details[open] {
+    grid-column: 1/-1;
+    grid-row: 3;
+  }
+  .desk .snapshot .period-control select {
+    grid-column: 1/-1;
+    width: 100%;
+    margin: 0;
+  }
+  .desk .snapshot .figures svg {
+    position: absolute;
+    top: 10px;
+    right: 9px;
+    width: 25px;
+    height: 25px;
+    padding: 4px;
+  }
+  .desk .snapshot .figures small:first-of-type {
+    padding-right: 23px;
+    margin-bottom: 5px;
+  }
+  .desk .snapshot .figures article {
+    display: block;
+  }
+  .desk .snapshot .figures :is(small, strong) {
+    display: block;
+  }
+  .desk .snapshot .figures small {
+    font-size: 12px;
+  }
+}

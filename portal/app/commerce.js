@@ -339,6 +339,8 @@ function Editor({ coupon, rows, plans, busy, run }) {
 }
 
 export function Admin({ me }) {
+  const [section, select] = useState("summary"),
+    [q, search] = useState("");
   const t = useLanguage(),
     panel = usePanel("admin"),
     { data, notice, run, busy } = panel;
@@ -346,77 +348,123 @@ export function Admin({ me }) {
   return (
     <div className="commerce">
       {notice}
-      <GrowthAdmin me={me} />
-      <Operations admin />
-      <AIAdmin />
-      <p>
-        {t(
-          "Select a code to edit. Changes apply to future checkouts.",
-          "संपादन के लिए कोड चुनें। बदलाव नए भुगतान पर लागू होंगे।",
-        )}
-      </p>
-      <div className="grid">
-        <Editor {...panel} rows={data.plans} />
-        <Editor {...panel} coupon rows={data.coupons} plans={data.plans} />
+      <div className="admin-menu">
+        {[
+          ["summary", t("Performance", "प्रदर्शन")],
+          ["customers", t("Customers", "ग्राहक")],
+          ["catalog", t("Plans & coupons", "योजनाएँ और कूपन")],
+          ["billing", t("Billing & refunds", "बिलिंग और वापसी")],
+          ["support", t("Tickets", "टिकट")],
+          ["growth", t("Partners & launch", "पार्टनर और लॉन्च")],
+          ["ai", t("AI controls", "एआई नियंत्रण")],
+        ].map(([k, label]) => (
+          <button
+            className="ghost"
+            key={k}
+            aria-pressed={section === k}
+            onClick={() => select(k)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      <article>
-        <h3>
-          {t("Customers", "ग्राहक")} · {data.customers.length}
-        </h3>
-        {data.customers.map((c) => (
-          <div className="split" key={c.id}>
-            <p>
-              {c.business} · {c.email} {c.verified ? "✓" : ""}
-            </p>
-            {me.id !== c.id && (
-              <button
-                className="ghost"
-                disabled={busy}
-                onClick={() =>
-                  confirm(c.email + "?") &&
-                  run(() =>
-                    api(
-                      "admin/customers/" +
-                        c.id +
-                        (c.blocked ? "/restore" : "/block"),
-                      {},
-                    ),
-                  )
-                }
-              >
-                {c.blocked
-                  ? t("Restore", "बहाल करें")
-                  : t("Suspend", "निलंबित करें")}
-              </button>
+      {["summary", "growth"].includes(section) && (
+        <GrowthAdmin me={me} section={section} select={select} />
+      )}
+      {["summary", "catalog", "billing", "support"].includes(section) && (
+        <Operations admin section={section} />
+      )}
+      {section === "ai" && <AIAdmin />}
+      {section === "catalog" && (
+        <>
+          <p>
+            {t(
+              "Select a code to edit. Changes apply to future checkouts.",
+              "संपादन के लिए कोड चुनें। बदलाव नए भुगतान पर लागू होंगे।",
             )}
+          </p>
+          <div className="grid">
+            <Editor {...panel} rows={data.plans} />
+            <Editor {...panel} coupon rows={data.coupons} plans={data.plans} />
           </div>
-        ))}
-      </article>
-      <article>
-        <h3>{t("Subscriptions", "सदस्यताएँ")}</h3>
-        {data.subscriptions.map((s) => (
-          <p key={s.id}>
-            {s.email} · {s.plan} · {s.status} · {s.remote || s.id}
-          </p>
-        ))}
-      </article>
-      <article>
-        <h3>
-          {t("Gross receipts (live)", "कुल प्राप्ति (लाइव)")} ·{" "}
-          {inr(
-            data.payments.reduce(
-              (v, p) => v + (p.mode === "live" ? p.amount : 0),
-              0,
-            ),
-          )}
-        </h3>
-        {data.payments.map((p) => (
-          <p key={p.payment}>
-            {p.date.slice(0, 10)} · {p.business} · {p.payment} · {inr(p.amount)}{" "}
-            · {p.mode}
-          </p>
-        ))}
-      </article>
+        </>
+      )}
+      {section === "customers" && (
+        <article>
+          <input
+            aria-label={t("Find customer", "ग्राहक खोजें")}
+            placeholder={t("Business or email", "व्यवसाय या ईमेल")}
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+          <h3>
+            {t("Customers", "ग्राहक")} · {data.customers.length}
+          </h3>
+          {data.customers
+            .filter((c) =>
+              (c.business + " " + c.email)
+                .toLowerCase()
+                .includes(q.toLowerCase()),
+            )
+            .map((c) => (
+              <div className="split" key={c.id}>
+                <p>
+                  {c.business} · {c.email} {c.verified ? "✓" : ""}
+                </p>
+                {me.id !== c.id && (
+                  <button
+                    className="ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      confirm(c.email + "?") &&
+                      run(() =>
+                        api(
+                          "admin/customers/" +
+                            c.id +
+                            (c.blocked ? "/restore" : "/block"),
+                          {},
+                        ),
+                      )
+                    }
+                  >
+                    {c.blocked
+                      ? t("Restore", "बहाल करें")
+                      : t("Suspend", "निलंबित करें")}
+                  </button>
+                )}
+              </div>
+            ))}
+        </article>
+      )}
+      {section === "billing" && (
+        <>
+          <article>
+            <h3>{t("Subscriptions", "सदस्यताएँ")}</h3>
+            {data.subscriptions.map((s) => (
+              <p key={s.id}>
+                {s.email} · {s.plan} · {s.status} · {s.remote || s.id}
+              </p>
+            ))}
+          </article>
+          <article>
+            <h3>
+              {t("Gross receipts (live)", "कुल प्राप्ति (लाइव)")} ·{" "}
+              {inr(
+                data.payments.reduce(
+                  (v, p) => v + (p.mode === "live" ? p.amount : 0),
+                  0,
+                ),
+              )}
+            </h3>
+            {data.payments.map((p) => (
+              <p key={p.payment}>
+                {p.date.slice(0, 10)} · {p.business} · {p.payment} ·{" "}
+                {inr(p.amount)} · {p.mode}
+              </p>
+            ))}
+          </article>
+        </>
+      )}
     </div>
   );
 }

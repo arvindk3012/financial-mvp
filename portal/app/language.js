@@ -42,6 +42,8 @@ export function LanguageProvider({ children }) {
 }
 export const useLanguage = () => useContext(Language);
 const labels = {
+  "PDF extraction": "पीडीएफ निष्कर्षण",
+  "Export & email": "निर्यात और ईमेल",
   Referrals: "रेफरल",
   "Loan planner": "ऋण योजना",
   "Support & trials": "सहायता और परीक्षण",

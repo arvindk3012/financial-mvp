@@ -42,6 +42,10 @@ with sync_playwright() as browser:
     page.get_by_label("Password").fill(password)
     page.get_by_role("button", name="Create account").click()
     page.get_by_text("Pilot business", exact=True).wait_for()
+    page.locator(".welcome h3").wait_for()
+    assert page.locator(".welcome").evaluate(
+        "e => getComputedStyle(e).backgroundImage.includes('gradient')"
+    )
     page.get_by_text("Compare sales and costs", exact=True).click()
     page.get_by_text("Finish setup", exact=True).click()
     page.get_by_text("Statement or ledger", exact=True).wait_for()
@@ -56,13 +60,21 @@ with sync_playwright() as browser:
         page.get_by_role("button", name=title, exact=True).click()
         page.locator("input[type=file]").set_input_files("samples/" + kind + ".csv")
         page.get_by_label("Report title").fill(title + " example")
+        if kind == "ledger":
+            page.locator("details.extra summary").click()
+            page.locator('input[name="factors"][value="Region"]').check()
+            page.locator("details.extra summary").click()
         page.get_by_role("checkbox").check()
         page.get_by_role("button", name="Generate report").click()
         page.get_by_text(profit, exact=True).first.wait_for()
+        if kind == "ledger":
+            page.get_by_role("heading", name="Region", exact=True).wait_for()
         for label in ["PDF", "Excel"]:
             with page.expect_download() as event:
                 page.get_by_role("link", name=label, exact=True).click()
             assert event.value.path().stat().st_size > 500
+            if label == "PDF":
+                report_pdf = event.value.path().read_bytes()
     page.get_by_role("button", name="Generate monthly review").click()
     with page.expect_download() as review:
         page.get_by_role("button", name="Download review").click()
@@ -74,6 +86,30 @@ with sync_playwright() as browser:
     page.locator(".figures").get_by_text("₹33,000", exact=True).wait_for()
     page.get_by_label("Choose report").select_option(index=1)
     page.locator(".figures").get_by_text("₹26,500", exact=True).wait_for()
+    page.get_by_label("Reporting period").select_option("2026-03")
+    page.locator(".figures").get_by_text("₹10,000", exact=True).wait_for()
+    page.get_by_role("button", name="Export & email", exact=True).click()
+    for extension in ("CSV", "JSON", "HTML", "PPTX"):
+        with page.expect_download() as export:
+            page.get_by_role("link", name=extension, exact=True).click()
+        assert export.value.path().stat().st_size > 50
+    page.get_by_text("Convert a source file", exact=True).click()
+    page.get_by_label("Source file", exact=True).set_input_files("samples/ledger.csv")
+    page.locator('select[name="format"]').select_option("csv")
+    page.get_by_label("Bundle with selected report in a ZIP").check()
+    with page.expect_download() as bundle:
+        page.get_by_role("button", name="Convert & download").click()
+    assert bundle.value.path().read_bytes()[:2] == b"PK"
+    page.get_by_role("button", name="PDF extraction", exact=True).click()
+    page.get_by_label("Source PDF").set_input_files(
+        {
+            "name": "review.pdf",
+            "mimeType": "application/pdf",
+            "buffer": report_pdf,
+        }
+    )
+    page.get_by_role("button", name="Extract PDF", exact=True).click()
+    page.get_by_role("button", name="Download text").wait_for()
     page.get_by_role("searchbox").fill("cash flow")
     page.locator("button.list").get_by_text("Bank cash flow example").wait_for()
     assert page.locator("button.list").count() == 1
@@ -118,15 +154,18 @@ with sync_playwright() as browser:
     page.get_by_role("button", name="Sign in").click()
     page.get_by_text("Updated pilot", exact=True).wait_for()
     page.set_viewport_size({"width": 390, "height": 844})
+    page.locator(".mobileMenu").click()
     page.get_by_text("Report history", exact=True).first.click()
     assert page.locator("button.list").count() == 2
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator(".mobileMenu").click()
     page.get_by_role("button", name="Support & trials").click()
     page.get_by_label("Question").fill("Help with a synthetic report")
     page.get_by_role("button", name="Send question").click()
     page.get_by_text("Help with a synthetic report", exact=True).wait_for()
     page.get_by_role("button", name="हिन्दी").click()
     page.get_by_text("सहायता अनुरोध", exact=True).wait_for()
+    page.locator(".mobileMenu").click()
     page.get_by_role("button", name="सदस्यता").click()
     page.get_by_text("चालान", exact=True).wait_for()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
