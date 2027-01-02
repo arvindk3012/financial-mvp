@@ -473,6 +473,75 @@ export function AIAdmin() {
         {t("Assistant usage & estimated cost", "सहायक उपयोग और अनुमानित लागत")}
       </h3>
       {notice}
+      <details>
+        <summary>{t("Advanced AI settings", "उन्नत एआई सेटिंग")}</summary>
+        {data.provider ? (
+          <form
+            key={JSON.stringify(data.provider)}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              run(() =>
+                api("admin/provider", {
+                  model: f.get("model"),
+                  enabled: f.has("enabled"),
+                  input_rate: f.get("input_rate"),
+                  output_rate: f.get("output_rate"),
+                }),
+              );
+            }}
+          >
+            <p>
+              {t(
+                "Use an OpenAI Chat Completions model supported by your server. Rates in USD per million tokens affect estimates only. The API key stays on the server.",
+                "सर्वर समर्थित OpenAI मॉडल लें। प्रति दस लाख टोकन की डॉलर दर केवल अनुमान के लिए है। कुंजी सर्वर पर रहती है।",
+              )}
+            </p>
+            <label className="inline">
+              <input
+                type="checkbox"
+                name="enabled"
+                defaultChecked={data.provider.enabled}
+              />
+              {t("Allow verified users to opt in", "सत्यापित ग्राहकों को अनुमति दें")}
+            </label>
+            <label>
+              {t("Model ID", "मॉडल आईडी")}
+              <input
+                required
+                name="model"
+                defaultValue={data.provider.model}
+                maxLength={100}
+              />
+            </label>
+            <div className="fields">
+              {["input_rate", "output_rate"].map((k, i) => (
+                <label key={k}>
+                  {i
+                    ? t("Output rate", "आउटपुट दर")
+                    : t("Input rate", "इनपुट दर")}
+                  <input
+                    required
+                    inputMode="decimal"
+                    name={k}
+                    defaultValue={data.provider[k]}
+                  />
+                </label>
+              ))}
+            </div>
+            <button disabled={busy}>
+              {t("Save AI settings", "एआई सेटिंग सहेजें")}
+            </button>
+          </form>
+        ) : (
+          <p>
+            {t(
+              "Local analysis only. Configure the OpenAI credentials, model and rates on the server to enable advanced controls.",
+              "केवल स्थानीय विश्लेषण। उन्नत नियंत्रण के लिए सर्वर पर OpenAI कुंजी, मॉडल और दरें सेट करें।",
+            )}
+          </p>
+        )}
+      </details>
       <p>
         {data.month} UTC ·{" "}
         {usd(

@@ -1,4 +1,5 @@
 "use client";
+import Centre from "./centre";
 import ThemeEditor, { themeStyle } from "./theme";
 import { defaults, Preferences, PdfTools, Exports, ExtraFields } from "./tools";
 import Overview from "./overview";
@@ -11,6 +12,8 @@ import { Admin, Billing, Verification } from "../commerce";
 
 import { useState, useEffect } from "react";
 import {
+  Sparkles,
+  MessageCircle,
   Menu,
   PanelLeftOpen,
   PanelLeftClose,
@@ -292,7 +295,10 @@ export default function Workspace() {
               onClick={() => {
                 collapse(!collapsed);
                 try {
-                  localStorage.setItem(sidebarKey, collapsed ? "full" : "compact");
+                  localStorage.setItem(
+                    sidebarKey,
+                    collapsed ? "full" : "compact",
+                  );
                 } catch {}
               }}
             >
@@ -319,6 +325,8 @@ export default function Workspace() {
             >
               {[
                 "Overview",
+                "AI Analyser",
+                "Ask AI",
                 "Report history",
                 "Subscription",
                 "Settings",
@@ -331,6 +339,8 @@ export default function Workspace() {
               ].map((n, i) => {
                 const Icon = [
                   LayoutDashboard,
+                  Sparkles,
+                  MessageCircle,
                   History,
                   WalletCards,
                   Settings,
@@ -459,6 +469,14 @@ export default function Workspace() {
                     choose(goal);
                     show("New");
                   }}
+                />
+              )}
+              {["AI Analyser", "Ask AI"].includes(tab) && (
+                <Centre
+                  me={me}
+                  reports={reports}
+                  refresh={refresh}
+                  chat={tab === "Ask AI"}
                 />
               )}
               {tab === "PDF extraction" && <PdfTools />}

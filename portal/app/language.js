@@ -42,6 +42,8 @@ export function LanguageProvider({ children }) {
 }
 export const useLanguage = () => useContext(Language);
 const labels = {
+  "AI Analyser": "एआई विश्लेषक",
+  "Ask AI": "एआई से पूछें",
   "PDF extraction": "पीडीएफ निष्कर्षण",
   "Export & email": "निर्यात और ईमेल",
   Referrals: "रेफरल",

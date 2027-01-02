@@ -1,0 +1,67 @@
+.aiCentre {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.aiCentre article,
+.aiCentre .fields > * {
+  min-width: 0;
+}
+.aiCentre .split,
+.aiCentre .actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.aiCentre .split {
+  padding: 6px 0;
+}
+.aiCentre .actions button {
+  white-space: normal;
+}
+.aiCentre .aiIntro h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.aiCentre .aiIntro h2 svg {
+  flex: none;
+  color: #08766c;
+}
+.aiFigures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+}
+.aiFigures > div {
+  padding: 16px;
+  background: #e6f7f4;
+  color: #103550;
+  border-radius: 15px;
+}
+.aiFigures strong {
+  display: block;
+  font-size: clamp(20px, 2vw, 28px);
+  margin: 6px 0;
+}
+.aiAnswer {
+  white-space: pre-wrap;
+}
+.aiCentre details {
+  margin-block: 14px;
+}
+.aiCentre select,
+.aiCentre textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .aiCentre .actions button {
+    flex: 1 1 130px;
+  }
+  .aiCentre .fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

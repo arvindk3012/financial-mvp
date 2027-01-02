@@ -185,6 +185,24 @@ class AIRequest(Portal):
     __table_args__ = (Index("portal_ai_usage", "month", "owner"),)
 
 
+class SavedAnalysis(Portal):
+    __tablename__ = "portal_saved_analysis"
+    id = Column(String(36), primary_key=True, default=uid)
+    owner = Column(String(36), ForeignKey("portal_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    report = Column(String(36), ForeignKey("portal_reports.id", ondelete="CASCADE"), nullable=False)
+    created = Column(DateTime(timezone=True), default=now, nullable=False)
+    period = Column(String(7), nullable=False)
+    question = Column(String(500), nullable=False)
+    answer = Column(String(4000), nullable=False)
+    status = Column(String(16), nullable=False)
+
+
+class AISetting(Portal):
+    __tablename__ = "portal_ai_settings"
+    key = Column(String(20), primary_key=True)
+    config = Column(JSON, nullable=False)
+
+
 class AIAllowance(Portal):
     __tablename__ = "portal_ai_allowances"
     tier = Column(String(40), primary_key=True)

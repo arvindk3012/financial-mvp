@@ -116,7 +116,7 @@ export function Focus({ data }) {
     </section>
   );
 }
-export default function NewReport({ onSave, initial, manual, me }) {
+export default function NewReport({ onSave, initial, manual, me, sourceFile }) {
   const t = useLanguage(),
     input = useRef(),
     formRef = useRef();
@@ -271,6 +271,13 @@ export default function NewReport({ onSave, initial, manual, me }) {
       wait(false);
     }
   }
+  useEffect(() => {
+    if (!sourceFile) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(sourceFile);
+    input.current.files = transfer.files;
+    inspect(sourceFile);
+  }, [sourceFile]);
   async function demo() {
     wait(true);
     try {
@@ -457,10 +464,19 @@ export default function NewReport({ onSave, initial, manual, me }) {
               </h3>
               {!solo && meta.columns.length < 4 && (
                 <div className="guideBox" role="status">
-                  <p>{t("This report needs four columns. Keep this file and choose the amount it contains.", "इस रिपोर्ट में चार कॉलम ज़रूरी हैं। इसी फ़ाइल के लिए राशि का प्रकार चुनें।")}</p>
+                  <p>
+                    {t(
+                      "This report needs four columns. Keep this file and choose the amount it contains.",
+                      "इस रिपोर्ट में चार कॉलम ज़रूरी हैं। इसी फ़ाइल के लिए राशि का प्रकार चुनें।",
+                    )}
+                  </p>
                   <div className="actions">
-                    <button type="button" onClick={() => useSingle("sales")}>{t("Use as sales", "बिक्री के रूप में लें")}</button>
-                    <button type="button" onClick={() => useSingle("expense")}>{t("Use as expenses", "खर्च के रूप में लें")}</button>
+                    <button type="button" onClick={() => useSingle("sales")}>
+                      {t("Use as sales", "बिक्री के रूप में लें")}
+                    </button>
+                    <button type="button" onClick={() => useSingle("expense")}>
+                      {t("Use as expenses", "खर्च के रूप में लें")}
+                    </button>
                   </div>
                 </div>
               )}

@@ -16,8 +16,8 @@ export default function Policies() {
         </p>
         <p>
           {t(
-            "The local assistant uses saved totals. If enabled and selected, OpenAI receives your question and aggregate report figures for one request. Avoid personal data. The portal stores usage counts, model, token totals and estimated costs, without saving chat text or loan scenarios.",
-            "स्थानीय सहायक सहेजे गए आँकड़े उपयोग करता है। अनुमति देने पर OpenAI को एक बार प्रश्न और कुल आँकड़े भेजे जाते हैं। व्यक्तिगत जानकारी न दें। पोर्टल उपयोग, मॉडल, टोकन और अनुमानित लागत सहेजता है। चैट और ऋण गणना सहेजी नहीं जाती।",
+            "The local assistant uses saved totals. If enabled and selected, OpenAI receives your question and aggregate report figures for one request. Avoid personal data. The portal stores usage counts, model, token totals and estimated costs, without saving loan scenarios. Chat text is saved only when you choose Save this exchange in the AI Centre. Delete saved answers from AI history.",
+            "स्थानीय सहायक सहेजे गए आँकड़े उपयोग करता है। अनुमति देने पर OpenAI को एक बार प्रश्न और कुल आँकड़े भेजे जाते हैं। व्यक्तिगत जानकारी न दें। पोर्टल उपयोग, मॉडल, टोकन और अनुमानित लागत सहेजता है। ऋण गणना सहेजी नहीं जाती। एआई केंद्र में आपकी अनुमति पर ही संवाद सहेजा जाता है। इसे एआई इतिहास में हटा सकते हैं।",
           )}
         </p>
         <h2>{t("Privacy", "गोपनीयता")}</h2>

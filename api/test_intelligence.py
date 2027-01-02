@@ -160,3 +160,107 @@ class Intelligence(unittest.TestCase):
         stats = self.user.get("/api/admin/ai").json()
         self.assertEqual(sum(r["micro_usd"] for r in stats["rows"]), 180)
         self.assertNotIn("Show savings", json.dumps(stats))
+
+    def test_centre_history_and_account_boundaries(self):
+        c = self.user
+        other = self.register()
+        data = dict(self.body, centre=True, question="forecast")
+        path = self.path + "/centre"
+        self.assertEqual(other.post(path, json=data).status_code, 404)
+        summary = c.post(path, json=data).json()
+        self.assertEqual(summary["usage"]["used"], 0)
+        self.assertEqual(summary["series"][2]["estimate"], 1100000)
+        self.assertEqual(summary["series"][2]["amount"], 1450000)
+        self.assertEqual(c.post(self.path + "/advisor", json=data).status_code, 200)
+        history = "/api/centre/history"
+        self.assertEqual(c.get(history).json(), [])
+        result = c.post(
+            self.path + "/advisor", json=dict(data, remember=True, language="hi")
+        ).json()
+        self.assertIn("अनुमान", result["text"])
+        saved = c.get(history).json()
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["answer"], result["text"])
+        self.assertEqual(other.get(history).json(), [])
+        url = history + "/" + saved[0]["id"] + "/remove"
+        self.assertEqual(other.post(url, json={}).status_code, 404)
+        self.assertEqual(c.post(url, json={}).status_code, 200)
+        self.assertEqual(c.get(history).json(), [])
+        self.assertEqual(c.post(path, json=data).json()["usage"]["used"], 2)
+
+    def test_centre_external_boundaries(self):
+        control = "/api/admin/provider"
+        settings = dict(
+            model="synthetic-v2", enabled=True, input_rate="1", output_rate="2"
+        )
+        self.assertEqual(self.user.post(control, json=settings).status_code, 403)
+        self.admin()
+        self.assertEqual(self.user.post(control, json=settings).status_code, 403)
+        os.environ.update(
+            PORTAL_AI="openai",
+            PORTAL_AI_KEY="fake",
+            PORTAL_AI_MODEL="demo",
+            PORTAL_AI_INPUT_USD_PER_M="1",
+            PORTAL_AI_OUTPUT_USD_PER_M="2",
+        )
+        self.assertEqual(self.user.post(control, json=settings).status_code, 200)
+        body = dict(self.body, centre=True, external=True)
+        with patch("api.advisor.httpx.post") as post:
+            post.return_value.json.return_value = dict(
+                usage=dict(prompt_tokens=20, completion_tokens=40),
+                choices=[dict(message=dict(content="Example"))],
+            )
+            r = self.user.post(self.path + "/advisor", json=body).json()
+            self.assertEqual(r["status"], "complete")
+            payload = post.call_args.kwargs["json"]
+            self.assertEqual(payload["model"], settings["model"])
+            for token in (
+                "Housing",
+                "Client payment",
+                self.auth["email"],
+                "Test studio",
+                self.path,
+            ):
+                self.assertNotIn(token, json.dumps(payload))
+            post.side_effect = httpx.TimeoutException("timeout")
+            self.assertEqual(
+                self.user.post(self.path + "/advisor", json=body).json()["status"],
+                "fallback",
+            )
+            self.assertEqual(
+                self.user.post(control, json=dict(settings, enabled=False)).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.user.post(self.path + "/advisor", json=body).status_code, 403
+            )
+            self.assertEqual(post.call_count, 2)
+
+
+class CentreMath(unittest.TestCase):
+    def test_sales_and_expenses(self):
+        from api import centre
+
+        for kind in ["sales", "expense"]:
+            row = SimpleNamespace(
+                kind=kind,
+                snapshot=dict(
+                    months={
+                        "2026-01": [100],
+                        "2026-02": [100],
+                        "2026-03": [100],
+                        "2026-04": [200],
+                    },
+                    groups={"Example": [500]},
+                ),
+            )
+            review = centre.analyse(row, "2026-04", False)
+            self.assertEqual(len(review["series"]), 1)
+            self.assertEqual(review["series"][0]["delta"], 100)
+            self.assertEqual(review["series"][0]["estimate"], 133)
+            self.assertIn("median", review["alert"])
+            self.assertIn("cannot", review["summary"])
+            self.assertIn("Example", centre.respond(review, "top groups", False))
+            self.assertIsNone(
+                centre.analyse(row, "2026-01", False)["series"][0]["estimate"]
+            )

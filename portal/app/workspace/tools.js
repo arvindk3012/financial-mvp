@@ -75,7 +75,7 @@ function csv(table) {
     )
     .join("\r\n");
 }
-export function PdfTools() {
+export function PdfTools({ onTable }) {
   const t = useLanguage(),
     [pages, set] = useState([]),
     [busy, wait] = useState(false),
@@ -136,6 +136,24 @@ export function PdfTools() {
             {t("tables", "तालिकाएँ")}
           </summary>
           <pre>{p.text}</pre>
+          {onTable &&
+            p.tables.map((table, i) => (
+              <button
+                type="button"
+                key={"analyse" + i}
+                onClick={() =>
+                  onTable(
+                    new File(
+                      [csv(table)],
+                      "pdf-table-" + p.page + "-" + (i + 1) + ".csv",
+                      { type: "text/csv" },
+                    ),
+                  )
+                }
+              >
+                {t("Analyse table", "तालिका विश्लेषण")} {i + 1}
+              </button>
+            ))}
           {p.tables.map((table, i) => (
             <button
               key={i}
