@@ -235,7 +235,7 @@ def register(
             data.password.encode(), bcrypt.gensalt(12)
         ).decode(),
     )
-    if not beta.available(db):
+    if not beta.available(db, email):
         raise HTTPException(
             403, "Beta registration is closed. Existing customers can sign in."
         )

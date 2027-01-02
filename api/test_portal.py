@@ -121,6 +121,18 @@ class PortalChecks(unittest.TestCase):
         self.assertEqual(save(None).status_code, 200)
         self.assertIsNone(self.user.get("/api/me").json()["theme"])
 
+    def test_private_admission(self):
+        client = self.user
+        payload = dict(self.auth, business="Beta", email="invited@example.com")
+        with patch.dict(os.environ, PORTAL_STAGE="private", PORTAL_BETA_EMAILS=""):
+            for cap in ["", "0", "3", "2"]:
+                os.environ["PORTAL_BETA_CAP"] = cap
+                self.assertEqual(client.post("/api/register", json=payload).status_code, 403)
+            os.environ["PORTAL_BETA_EMAILS"] = " INVITED@example.com "
+            self.assertEqual(client.post("/api/register", json=payload).status_code, 201)
+            os.environ["PORTAL_BETA_CAP"] = "0"
+            self.assertEqual(client.get("/api/me").json()["email"], payload["email"])
+
     def test_session(self):
         token = self.user.cookies[COOKIE]
         self.assertEqual(

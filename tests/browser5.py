@@ -92,7 +92,10 @@ with sync_playwright() as browser:
     page.get_by_role("button", name="Subscription").click()
     page.get_by_text("2 of 10 monthly reports", exact=False).wait_for()
     page.get_by_role("button", name="Settings", exact=True).click()
-    page.get_by_role("button", name="Aurora", exact=True).click()
+    preset = page.get_by_role("button", name="Aurora", exact=True)
+    preset.focus()
+    page.keyboard.press("Enter")
+    assert preset.get_attribute("aria-pressed") == "true"
     page.get_by_label("Start colour").fill("#8855aa")
     page.get_by_label("Gradient direction").fill("85")
     page.get_by_role("button", name="Save theme").click()
@@ -155,6 +158,10 @@ with sync_playwright() as browser:
         page.goto(base + "/access#" + kind + "/" + "a" * 43)
         page.get_by_label(label).wait_for()
         assert "#" not in page.url
+    if os.getenv("GITHUB_ACTIONS") == "true" or os.getenv("TEST_MAILPIT") == "1":
+        from mailpit_journey import verify_recovery
+
+        verify_recovery(page, email, password)
     assert not errors, errors
     client.close()
     print("Portal browser smoke passed")

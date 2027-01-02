@@ -175,7 +175,7 @@ def install(app, session, origin, login_cookie, start, welcome):
             )
             from api import beta
 
-            if not beta.available(db):
+            if not beta.available(db, email):
                 return RedirectResponse(origin + "/login?google=closed", 303)
             db.add(user)
             try:

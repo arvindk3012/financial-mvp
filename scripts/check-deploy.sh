@@ -14,3 +14,9 @@ docker run --rm --add-host=api:127.0.0.1 --add-host=web:127.0.0.1 \
   -e DOMAIN -e 'NGINX_ENVSUBST_FILTER=^DOMAIN$' \
   -v "$PWD/gateway.conf.template:/etc/nginx/templates/default.conf.template:ro" \
   -v "$PWD/tls:/etc/nginx/tls:ro" nginx:stable-alpine nginx -t
+
+# Only the hosted synthetic integration job has the disposable source stack.
+if [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  cd "$OLDPWD"
+  bash scripts/rehearse-stage.sh
+fi

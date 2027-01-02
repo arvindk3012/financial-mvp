@@ -398,7 +398,7 @@ export default function Workspace() {
       <aside>
         <Brand />
         {me && (
-          <div className="rail">
+          <div className="rail" role="navigation" aria-label={tx("Workspace", "कार्यक्षेत्र")}>
             {[
               "Overview",
               "Report history",
@@ -465,6 +465,7 @@ export default function Workspace() {
             <a href="/#help">{tx("Help", "सहायता")}</a>
             <button
               className="ghost"
+              aria-label={tx("Sign out", "साइन आउट")}
               onClick={async () => {
                 try {
                   await api("logout", {});

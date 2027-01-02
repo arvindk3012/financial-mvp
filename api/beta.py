@@ -7,9 +7,17 @@ from sqlalchemy.dialects.postgresql import insert
 from api.schema import Account, Plan
 
 
-def available(db):
+def available(db, email):
     """Call in the signup transaction, before inserting a new account."""
     raw = os.getenv("PORTAL_BETA_CAP", "").strip()
+    if os.getenv("PORTAL_STAGE") == "private":
+        invited = {
+            item.strip().lower()
+            for item in os.getenv("PORTAL_BETA_EMAILS", "").split(",")
+            if item.strip()
+        }
+        if raw not in {"2", "5", "10"} or email.lower() not in invited:
+            return False
     if not raw:
         return True
     if not raw.isascii() or not raw.isdecimal() or len(raw) > 6:

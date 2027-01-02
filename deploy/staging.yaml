@@ -1,0 +1,19 @@
+# Layer over compose.yaml using a distinct -p project. Expose TLS only on loopback.
+services:
+  api:
+    environment:
+      PORTAL_STAGE: private
+      PORTAL_BETA_CAP: "${STAGE_SEATS:-0}"
+      PORTAL_MAIL: "${STAGE_MAIL:-off}"
+      PORTAL_AI: "off"
+      PORTAL_AI_KEY: ""
+      RAZORPAY_MODE: "off"
+      RAZORPAY_KEY_ID: ""
+      RAZORPAY_KEY_SECRET: ""
+      RAZORPAY_WEBHOOK_SECRET: ""
+  web:
+    environment:
+      PORTAL_INDEX: "no"
+  gateway:
+    ports: !override
+      - "127.0.0.1:8443:443"
