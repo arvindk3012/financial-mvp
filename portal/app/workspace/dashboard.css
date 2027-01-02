@@ -6,7 +6,7 @@ body:has(.desk) {
 }
 .desk {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: 248px minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   gap: 12px 18px;
   max-width: 1680px;
@@ -1034,20 +1034,26 @@ body:has(.desk[data-theme="custom"]) .locale {
 }
 @media (min-width: 1051px) {
   .desk .railHeading {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
     align-items: center;
     justify-content: space-between;
-    margin: -5px -5px 26px;
+    margin: -5px 0 26px;
     gap: 4px;
   }
   .desk .railHeading .brand {
     margin: 0;
-    white-space: nowrap;
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.15;
     font-size: 14px;
+  }
+  .desk .railHeading .brand i {
+    flex: none;
   }
   .desk .railToggle {
     display: inline-flex;
-    flex: none;
+    width: 44px;
     padding: 0;
     color: #def1f4;
     background: transparent;
@@ -1062,6 +1068,7 @@ body:has(.desk[data-theme="custom"]) .locale {
     background: #ffffff20;
   }
   .desk.compactRail .railHeading {
+    display: flex;
     flex-direction: column;
     margin: 0 0 12px;
     gap: 6px;
