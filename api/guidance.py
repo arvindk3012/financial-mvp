@@ -12,14 +12,18 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from api import identity
 from api.schema import Account, Guide, Grant, GuideAudit, ImportCount
-from api.analysis import FORMATS
+from api.analysis import FORMATS, SINGLE
 from services.inr_report import paise
 
 DEFAULT = {
+    "sales": ["Date", "Sales", "Product"],
+    "expense": ["Date", "Expense", "Category"],
     "ledger": ["Date", "Sales", "Cost", "Product"],
     "bank": ["Date", "Description", "Debit", "Credit"],
 }
 SAMPLE = {
+    "sales": [["2027-01-05", 12500, "Consulting"], ["2027-02-02", 7500, "Support"]],
+    "expense": [["2027-01-05", 3200, "Rent"], ["2027-02-02", 450, "Travel"]],
     "ledger": [
         ["2027-01-02", 10000, 6000, "Consulting"],
         ["2027-02-12", 5000, 3000, "Support"],
@@ -60,9 +64,9 @@ def formats(values):
 def issues(frame, kind, cols, pattern, extra):
     if (
         not isinstance(cols, list)
-        or len(cols) != 4
+        or len(cols) not in ((2, 3) if kind in SINGLE else (4,))
         or not all(isinstance(c, str) and c in frame for c in cols)
-        or len(set(cols)) != 4
+        or len(set(cols)) != len(cols)
         or pattern not in FORMATS
     ):
         return []
@@ -72,7 +76,7 @@ def issues(frame, kind, cols, pattern, extra):
             if isinstance(extra.get(k), list):
                 add.extend(c for c in extra[k][:8] if isinstance(c, str) and c in frame)
     bank = kind == "bank"
-    amounts = cols[2:] if bank else cols[1:3] + add
+    amounts = cols[1:2] if kind in SINGLE else cols[2:] if bank else cols[1:3] + add
     errors = []
     for i, row in enumerate(
         frame[[cols[0]] + amounts].itertuples(index=False, name=None), 2
@@ -93,8 +97,8 @@ def issues(frame, kind, cols, pattern, extra):
 
 
 class Edit(BaseModel):
-    kind: Literal["bank", "ledger"]
-    headers: list[str] = Field(min_length=4, max_length=4)
+    kind: Literal["bank", "ledger", "sales", "expense"]
+    headers: list[str] = Field(min_length=3, max_length=4)
     en: str = Field(max_length=450)
     hi: str = Field(max_length=450)
 
@@ -122,7 +126,7 @@ def install(app, owner, session):
 
     @app.get("/api/templates/{kind}/{fmt}")
     def template(
-        kind: Literal["bank", "ledger"],
+        kind: Literal["bank", "ledger", "sales", "expense"],
         fmt: Literal["csv", "xlsx"],
         user=Depends(owner),
         db=Depends(session),
@@ -178,13 +182,17 @@ def install(app, owner, session):
     def edit(body: Edit, user=Depends(owner), db=Depends(session)):
         identity.administrator(user)
         headers = [s.strip() for s in body.headers]
-        if len(set(s.casefold() for s in headers)) != 4 or any(
-            not s or len(s) > 50 or not s[0].isalnum() or not s.isprintable()
-            for s in headers
+        if (
+            len(headers) != len(DEFAULT[body.kind])
+            or len(set(s.casefold() for s in headers)) != len(headers)
+            or any(
+                not s or len(s) > 50 or not s[0].isalnum() or not s.isprintable()
+                for s in headers
+            )
         ):
             raise HTTPException(
                 422,
-                "Use four unique headings starting with a letter or number (up to 50 characters).",
+                "Use distinct headings starting with a letter or number (up to 50 characters).",
             )
         db.merge(
             Guide(kind=body.kind, content=dict(headers=headers, en=body.en, hi=body.hi))

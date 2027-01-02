@@ -60,6 +60,19 @@ with sync_playwright() as browser:
     for width in (320, 390, 1380):
         page.set_viewport_size({"width": width, "height": 900})
         assert page.evaluate("document.documentElement.scrollWidth") <= width
+    for mode, measure in [("Expenses only", "Expenses"), ("Sales only", "Sales")]:
+        page.get_by_role("button", name=mode, exact=True).click()
+        page.locator("input[type=file]").set_input_files({
+            "name": "two.csv", "mimeType": "text/csv",
+            "buffer": b"Date,Amount\n2027-01-10,125.50\n2027-02-10,75.50\n"
+        })
+        page.get_by_label("Report title").wait_for()
+        page.get_by_role("button", name="Preview without using quota").click()
+        page.get_by_role("heading", name=measure + " · ₹201", exact=True).wait_for()
+        page.set_viewport_size({"width": 320, "height": 850})
+        assert page.evaluate("document.documentElement.scrollWidth") <= 320
+        page.set_viewport_size({"width": 1380, "height": 940})
+    assert page.request.get(base + "/api/me").json()["used"] == 0
     page.get_by_role("button", name="Overview").click()
     page.get_by_role("button", name="Referrals").click()
     page.get_by_text("Verify your email to invite others.", exact=True).wait_for()

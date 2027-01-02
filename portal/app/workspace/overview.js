@@ -1,4 +1,5 @@
 "use client";
+import { Single, single } from "./single";
 import { useEffect, useState } from "react";
 import {
   ArrowDownLeft,
@@ -59,6 +60,8 @@ export default function Overview({ reports, me, open }) {
         <button onClick={() => refresh(retry + 1)}>
           {t("Retry loading report", "पुनः प्रयास करें")}
         </button>
+      ) : single(loaded.kind) ? (
+        <Single kind={loaded.kind} data={loaded.data} compact />
       ) : (
         <Metrics key={id} report={loaded} me={me} />
       )}

@@ -295,3 +295,45 @@ class PortalChecks(unittest.TestCase):
         )
         self.assertEqual(result.status_code, 422)
         self.assertEqual(self.user.get("/api/me").json()["used"], 0)
+
+    def test_standalone_reports(self):
+        other = self.register()
+        def submit(kind, raw, fmt="csv", **options):
+            files = {"file": ("single." + fmt, raw)}
+            meta = self.user.post("/api/inspect", files=files).json()
+            data = dict(kind=kind, source=meta["digest"], pattern="ISO",
+                        fields=json.dumps(meta["columns"]), title="Independent")
+            return self.user.post("/api/reports", files=files, data={**data, **options})
+
+        raw = b"Date,Amount\n2027-01-01,0\n2027-02-12,100.25\n"
+        for kind in ("expense", "sales"):
+            view = submit(kind, raw, preview=True).json()
+            self.assertEqual(view["total"], [10025])
+            self.assertEqual(view["months"]["2027-01"], [0])
+            self.assertEqual(view["groups"], {})
+            bad = submit(kind, raw.replace(b"100.25", b""))
+            self.assertEqual(bad.status_code, 422)
+            self.assertEqual(bad.json()["issues"], [[3, "Amount", "amount"]])
+            self.assertEqual(submit(kind, raw, fields='["Date","Date"]').status_code, 422)
+        self.assertEqual(self.user.get("/api/me").json()["used"], 0)
+        for kind, total in (("sales", 2000000), ("expense", 365000)):
+            saved = submit(kind, raw).json()
+            self.assertEqual(saved["kind"], kind)
+            self.assertEqual(submit(kind, raw).json()["id"], saved["id"])
+            for fmt in ["csv", "xlsx"]:
+                content = self.user.get(f"/api/templates/{kind}/{fmt}").content
+                row = submit(kind, content, fmt).json()
+                self.assertEqual(row["total"], [total])
+                url = "/api/reports/" + row["id"]
+                snap = self.user.get(url).json()["data"]
+                self.assertEqual(sum(v[0] for v in snap["groups"].values()), total)
+                self.assertEqual(other.get(url).status_code, 404)
+                self.assertEqual(self.user.post(url + "/insights", json={}).status_code, 422)
+            for suffix in ["csv", "json", "html", "xlsx", "pdf", "pptx"]:
+                res = self.user.get(url + "/download/" + suffix)
+                self.assertEqual(res.status_code, 200)
+                self.assertTrue(res.content)
+                if suffix in ("csv", "html"):
+                    self.assertNotIn("Profit", res.text)
+                    self.assertNotIn("Margin", res.text)
+        self.assertEqual(self.user.get("/api/me").json()["used"], 6)

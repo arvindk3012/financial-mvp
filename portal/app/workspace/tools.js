@@ -295,7 +295,9 @@ export function Exports({ me, reports, initial, open }) {
             </fieldset>
             <label className="inline">
               <input type="checkbox" name="chart" />
-              {t("Include monthly net chart", "मासिक चार्ट जोड़ें")}
+              {["sales", "expense"].includes(report.kind)
+                ? t("Include monthly amounts", "मासिक राशि जोड़ें")
+                : t("Include monthly net chart", "मासिक चार्ट जोड़ें")}
             </label>
             <button disabled={busy}>
               <Mail />

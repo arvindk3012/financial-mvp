@@ -4,13 +4,29 @@ import { api, inr, labels } from "../common";
 import { useLanguage, localize } from "../language";
 import { ExtraFields } from "./tools";
 import "./guide.css";
+import { Single, single } from "./single";
 const patterns = {
   ISO: "YYYY-MM-DD",
   DMY: "DD/MM/YYYY",
   DASH: "DD-MM-YYYY",
   MDY: "MM/DD/YYYY",
 };
+const standaloneFields = {
+  sales: ["Date", "Sales", "Product"],
+  expense: ["Date", "Expense", "Category"],
+};
 const aliases = {
+  Expense: [
+    "expenses",
+    "cost",
+    "costs",
+    "amount",
+    "expense amount",
+    "expenditure",
+    "खर्च",
+    "राशि",
+  ],
+  Category: ["group", "type", "expense category", "श्रेणी"],
   Date: [
     "transaction date",
     "invoice date",
@@ -34,14 +50,18 @@ function guess(meta, names, guide) {
   const cols = meta.columns;
   if (
     guide &&
-    cols.length === 4 &&
+    cols.length === names.length &&
     cols.every((c, i) => c === guide.headers[i])
   )
     return [...cols];
   const choices = names.map((n, i) => {
     const exact = cols.filter((c) => norm(c) === norm(n));
     const possible = cols.filter((c) =>
-      [...aliases[n], guide?.headers[i] || ""].some((a) => norm(a) === norm(c)),
+      [
+        ...aliases[n],
+        ...(names.length === 3 && n === "Sales" ? ["amount", "राशि"] : []),
+        guide?.headers[i] || "",
+      ].some((a) => norm(a) === norm(c)),
     );
     return exact.length === 1
       ? exact[0]
@@ -111,12 +131,31 @@ export default function NewReport({ onSave, initial, manual, me }) {
     [remembered, recall] = useState(false),
     [ambiguous, warn] = useState(false);
   const bank = ["bank", "cash"].includes(mode),
-    kind = bank ? "bank" : "ledger",
-    focus = ["ledger", "bank"].includes(mode) ? "standard" : mode;
-  const names = bank
-    ? ["Date", "Description", "Debit", "Credit"]
-    : ["Date", "Sales", "Cost", "Product"];
+    solo = single(mode),
+    kind = solo ? mode : bank ? "bank" : "ledger",
+    focus = solo || ["ledger", "bank"].includes(mode) ? "standard" : mode;
+  const names = solo
+    ? standaloneFields[kind]
+    : bank
+      ? ["Date", "Description", "Debit", "Credit"]
+      : ["Date", "Sales", "Cost", "Product"];
   const descriptions = [
+    [
+      "sales",
+      t("Sales only", "केवल बिक्री"),
+      t(
+        "Date and sales amount. Product is optional.",
+        "तारीख और बिक्री राशि। उत्पाद वैकल्पिक है।",
+      ),
+    ],
+    [
+      "expense",
+      t("Expenses only", "केवल खर्च"),
+      t(
+        "Date and expense amount. Category is optional.",
+        "तारीख और खर्च राशि। श्रेणी वैकल्पिक है।",
+      ),
+    ],
     [
       "ledger",
       t("Profit & loss", "लाभ और हानि"),
@@ -153,6 +192,8 @@ export default function NewReport({ onSave, initial, manual, me }) {
     api("guides").then(config).catch(fail);
   }, []);
   const tips = {
+    Expense: t("Expense in ₹, e.g. 450", "खर्च ₹ में, जैसे 450"),
+    Category: t("Optional group, e.g. Travel", "वैकल्पिक श्रेणी, जैसे यात्रा"),
     Date: t("Transaction day, e.g. 2027-01-25", "लेनदेन की तारीख, जैसे 2027-01-25"),
     Product: t("Item or service, e.g. Consulting", "उत्पाद या सेवा, जैसे परामर्श"),
     Sales: t("Revenue in ₹, e.g. 10000", "आय ₹ में, जैसे 10000"),
@@ -197,8 +238,10 @@ export default function NewReport({ onSave, initial, manual, me }) {
         if (!manual) saved = JSON.parse(localStorage.getItem(key(m)));
       } catch {}
       const match =
-        saved?.cols?.length === 4 &&
-        saved.cols.every((c) => m.columns.includes(c));
+        saved?.cols?.length === names.length &&
+        saved.cols.every(
+          (c, i) => (solo && i === 2 && c === "") || m.columns.includes(c),
+        );
       const cols = manual
         ? names.map(() => "")
         : match
@@ -239,9 +282,17 @@ export default function NewReport({ onSave, initial, manual, me }) {
       body = new FormData(e.currentTarget);
     if (!body.get("title")?.trim())
       return fail(Error(t("Enter a report title.", "शीर्षक भरें।")));
-    if (mapped.some((x) => !x) || new Set(mapped).size !== 4)
+    const fields = solo && !mapped[2] ? mapped.slice(0, 2) : mapped;
+    if (fields.some((x) => !x) || new Set(fields).size !== fields.length)
       return fail(
-        Error(t("Choose four different columns.", "चार अलग कॉलम चुनें।")),
+        Error(
+          solo
+            ? t(
+                "Choose separate date and amount columns.",
+                "तारीख और राशि के लिए अलग कॉलम चुनें।",
+              )
+            : t("Choose four different columns.", "चार अलग कॉलम चुनें।"),
+        ),
       );
     if (meta.duplicates && !body.has("accept_repeats"))
       return fail(
@@ -262,14 +313,14 @@ export default function NewReport({ onSave, initial, manual, me }) {
     body.set("focus", focus);
     body.set("preview", String(test));
     body.set("source", meta.digest);
-    body.set("fields", JSON.stringify(mapped));
+    body.set("fields", JSON.stringify(fields));
     body.set("pattern", fmt);
     const opts = {};
     for (const k of ["sales", "cost", "factors"]) {
       if (body.has(k)) opts[k] = body.getAll(k);
       body.delete(k);
     }
-    const all = [...mapped, ...Object.values(opts).flat()];
+    const all = [...fields, ...Object.values(opts).flat()];
     if (
       new Set(all).size !== all.length ||
       Object.values(opts).some((v) => v.length > 8)
@@ -343,15 +394,20 @@ export default function NewReport({ onSave, initial, manual, me }) {
         <fieldset disabled={busy}>
           <h3>2 · {t("Upload or try a sample", "फ़ाइल या नमूना चुनें")}</h3>
           <p>
-            {bank
+            {solo
               ? t(
-                  "Use a bank statement with separate debit and credit. Only one positive amount per row.",
-                  "बैंक विवरण में अलग डेबिट और क्रेडिट रखें। प्रति पंक्ति एक धनात्मक राशि।",
+                  "Select a date and one non-negative INR amount per row, with up to two decimals. Omit subtotals. Profit requires the full ledger.",
+                  "तारीख और शून्य या धनात्मक राशि चुनें। अधिकतम दो दशमलव रखें और उप-योग हटाएँ। लाभ के लिए पूरा बहीखाता चाहिए।",
                 )
-              : t(
-                  "Use a sales ledger with both sales and costs. Exclude subtotals. Enter non-negative INR amounts with up to two decimals.",
-                  "बिक्री और लागत दोनों वाली बही लें। उप-योग हटाएँ। शून्य या धनात्मक राशि, अधिकतम दो दशमलव।",
-                )}
+              : bank
+                ? t(
+                    "Use a bank statement with separate debit and credit. Only one positive amount per row.",
+                    "बैंक विवरण में अलग डेबिट और क्रेडिट रखें। प्रति पंक्ति एक धनात्मक राशि।",
+                  )
+                : t(
+                    "Use a sales ledger with both sales and costs. Exclude subtotals. Enter non-negative INR amounts with up to two decimals.",
+                    "बिक्री और लागत दोनों वाली बही लें। उप-योग हटाएँ। शून्य या धनात्मक राशि, अधिकतम दो दशमलव।",
+                  )}
           </p>
           {guide && <p>{t(guide.en, guide.hi || guide.en)}</p>}
           <div className="actions">
@@ -430,14 +486,26 @@ export default function NewReport({ onSave, initial, manual, me }) {
               </small>
               <div className="fields">
                 {names.map((n, i) => {
-                  const c = mapped[i],
+                  const optional = solo && i === 2,
+                    c = mapped[i],
                     j = meta.columns.indexOf(c);
                   return (
                     <label key={n} title={tips[n]}>
-                      {localize(t, n)}
+                      {n === "Expense"
+                        ? t("Expense", "खर्च")
+                        : n === "Category"
+                          ? t("Category", "श्रेणी")
+                          : localize(t, n)}{" "}
+                      {optional && t("(optional)", "(वैकल्पिक)")}
                       <select
-                        aria-label={localize(t, n)}
-                        required
+                        aria-label={
+                          n === "Expense"
+                            ? t("Expense", "खर्च")
+                            : n === "Category"
+                              ? t("Category", "श्रेणी")
+                              : localize(t, n)
+                        }
+                        required={!optional}
                         value={c}
                         onChange={(e) => {
                           const a = [...mapped];
@@ -455,7 +523,9 @@ export default function NewReport({ onSave, initial, manual, me }) {
                         }}
                       >
                         <option value="">
-                          {t("Choose column", "कॉलम चुनें")}
+                          {optional
+                            ? t("No grouping", "समूह नहीं")
+                            : t("Choose column", "कॉलम चुनें")}
                         </option>
                         {meta.columns.map((x) => (
                           <option
@@ -469,7 +539,9 @@ export default function NewReport({ onSave, initial, manual, me }) {
                       <small>{tips[n]}</small>
                       <small>
                         {!c
-                          ? t("Needs selection", "चुनें")
+                          ? optional
+                            ? t("Optional", "वैकल्पिक")
+                            : t("Needs selection", "चुनें")
                           : remembered
                             ? t("Remembered", "सहेजा गया")
                             : norm(c) === norm(n)
@@ -522,14 +594,16 @@ export default function NewReport({ onSave, initial, manual, me }) {
                       "सभी तारीखों का प्रारूप एक रखें।",
                     )}
               </small>
-              {!bank && meta.columns.some((c) => !mapped.includes(c)) && (
-                <ExtraFields
-                  key={JSON.stringify(mapped)}
-                  meta={{
-                    columns: meta.columns.filter((c) => !mapped.includes(c)),
-                  }}
-                />
-              )}
+              {!solo &&
+                !bank &&
+                meta.columns.some((c) => !mapped.includes(c)) && (
+                  <ExtraFields
+                    key={JSON.stringify(mapped)}
+                    meta={{
+                      columns: meta.columns.filter((c) => !mapped.includes(c)),
+                    }}
+                  />
+                )}
               <h3>4 · {t("Preview and save", "जाँचें और सहेजें")}</h3>
               {!!meta.duplicates && (
                 <label className="inline">
@@ -546,12 +620,16 @@ export default function NewReport({ onSave, initial, manual, me }) {
               </button>
               {preview && (
                 <div className="guideBox" role="status">
-                  {labels(bank).map((x, i) => (
-                    <p key={x}>
-                      {localize(t, x)} ·{" "}
-                      <strong>{inr(preview.total[i])}</strong>
-                    </p>
-                  ))}
+                  {solo ? (
+                    <Single data={preview} kind={kind} compact />
+                  ) : (
+                    labels(bank).map((x, i) => (
+                      <p key={x}>
+                        {localize(t, x)} ·{" "}
+                        <strong>{inr(preview.total[i])}</strong>
+                      </p>
+                    ))
+                  )}
                   <Focus data={preview} />
                 </div>
               )}
@@ -677,6 +755,8 @@ export function ImportAdmin({ me }) {
         value={kind}
         onChange={(e) => pick(e.target.value)}
       >
+        <option value="sales">{t("Sales only", "केवल बिक्री")}</option>
+        <option value="expense">{t("Expenses only", "केवल खर्च")}</option>
         <option value="ledger">{t("Ledger", "बहीखाता")}</option>
         <option value="bank">{t("Bank", "बैंक")}</option>
       </select>
@@ -694,9 +774,11 @@ export function ImportAdmin({ me }) {
         }}
       >
         <div className="fields">
-          {(kind === "ledger"
-            ? ["Date", "Sales", "Cost", "Product"]
-            : ["Date", "Description", "Debit", "Credit"]
+          {(single(kind)
+            ? standaloneFields[kind]
+            : kind === "ledger"
+              ? ["Date", "Sales", "Cost", "Product"]
+              : ["Date", "Description", "Debit", "Credit"]
           ).map((c, i) => (
             <label key={c}>
               {localize(t, c)}

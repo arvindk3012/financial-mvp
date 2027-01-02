@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { api, Brand, inr, Bars, labels } from "../common";
 
+import { Single, single, measure } from "./single";
 import NewReport, { Focus } from "./guide";
 
 function Breakdown({ name, rows, bank }) {
@@ -102,64 +103,71 @@ function Detail({ report, back, send }) {
           ))}
         </div>
       </div>
-      <div className="grid">
-        {labels(bank).map((l, i) => (
-          <article key={l}>
-            <small>{localize(tx, l)}</small>
-            <h3>{inr(data.total[i])}</h3>
-          </article>
-        ))}
-      </div>
-      <article>
-        <div className="split">
-          <h3>{tx("Monthly movement", "मासिक बदलाव")}</h3>
-          {!bank && (
-            <span className="pill">
-              {data.total[3]} {tx("margin", "मार्जिन")}
-            </span>
-          )}
-        </div>
-        <Bars months={data.months} bank={bank} />
-        <p>
-          {bank
-            ? tx(
-                "Includes transfers. Categories are estimated from transaction descriptions.",
-                "स्थानांतरण शामिल हैं। श्रेणी का अनुमान विवरण से लगाया गया है।",
-              )
-            : tx(
-                "Profit includes only supplied costs. PDF shows monthly totals. Excel includes product detail.",
-                "लाभ में केवल दी गई लागत शामिल है। PDF में मासिक कुल और Excel में उत्पाद विवरण है।",
+      {single(kind) ? (
+        <Single kind={kind} data={data} />
+      ) : (
+        <>
+          {" "}
+          <div className="grid">
+            {labels(bank).map((l, i) => (
+              <article key={l}>
+                <small>{localize(tx, l)}</small>
+                <h3>{inr(data.total[i])}</h3>
+              </article>
+            ))}
+          </div>
+          <article>
+            <div className="split">
+              <h3>{tx("Monthly movement", "मासिक बदलाव")}</h3>
+              {!bank && (
+                <span className="pill">
+                  {data.total[3]} {tx("margin", "मार्जिन")}
+                </span>
               )}
-        </p>
-        {!!data.alerts.length && (
-          <p>
-            {" "}
-            {tx(
-              "Costs rose at least 25% over the previous month in",
-              "पिछले महीने से कम से कम 25% लागत बढ़ी",
-            )}{" "}
-            {data.alerts.join(", ")}.
-          </p>
-        )}
-      </article>
-      <div className="actions jumps">
-        <a href="#insights">{tx("Insights & AI", "एआई विश्लेषण")}</a>
-        <a href="#tables">{tx("Breakdowns", "विवरण")}</a>
-      </div>
-      <div id="insights">
-        <Intelligence key={id} report={report} />
-      </div>
-      <div id="tables">
-        {Object.entries(data.factors || {}).map(([name, rows]) => (
-          <Breakdown key={name} name={name} rows={rows} bank={false} />
-        ))}
-      </div>
-      <Breakdown name="Month" rows={data.months} bank={bank} />
-      <Breakdown
-        name={bank ? "Category" : "Product"}
-        rows={data.groups}
-        bank={bank}
-      />
+            </div>
+            <Bars months={data.months} bank={bank} />
+            <p>
+              {bank
+                ? tx(
+                    "Includes transfers. Categories are estimated from transaction descriptions.",
+                    "स्थानांतरण शामिल हैं। श्रेणी का अनुमान विवरण से लगाया गया है।",
+                  )
+                : tx(
+                    "Profit includes only supplied costs. PDF shows monthly totals. Excel includes product detail.",
+                    "लाभ में केवल दी गई लागत शामिल है। PDF में मासिक कुल और Excel में उत्पाद विवरण है।",
+                  )}
+            </p>
+            {!!data.alerts.length && (
+              <p>
+                {" "}
+                {tx(
+                  "Costs rose at least 25% over the previous month in",
+                  "पिछले महीने से कम से कम 25% लागत बढ़ी",
+                )}{" "}
+                {data.alerts.join(", ")}.
+              </p>
+            )}
+          </article>
+          <div className="actions jumps">
+            <a href="#insights">{tx("Insights & AI", "एआई विश्लेषण")}</a>
+            <a href="#tables">{tx("Breakdowns", "विवरण")}</a>
+          </div>
+          <div id="insights">
+            <Intelligence key={id} report={report} />
+          </div>
+          <div id="tables">
+            {Object.entries(data.factors || {}).map(([name, rows]) => (
+              <Breakdown key={name} name={name} rows={rows} bank={false} />
+            ))}
+          </div>
+          <Breakdown name="Month" rows={data.months} bank={bank} />
+          <Breakdown
+            name={bank ? "Category" : "Product"}
+            rows={data.groups}
+            bank={bank}
+          />
+        </>
+      )}{" "}
     </>
   );
 }
@@ -538,6 +546,12 @@ export default function Workspace() {
                           onChange={(e) => filter(e.target.value)}
                         >
                           <option value="">{tx("All types", "सभी")}</option>
+                          <option value="sales">
+                            {tx("Sales only", "केवल बिक्री")}
+                          </option>
+                          <option value="expense">
+                            {tx("Expenses only", "केवल खर्च")}
+                          </option>
                           <option value="ledger">
                             {tx("Profit & loss", "लाभ और हानि")}
                           </option>
@@ -620,19 +634,23 @@ export default function Workspace() {
                           <span>
                             {r.title}
                             <small>
-                              {r.kind === "ledger"
-                                ? tx("Profit & loss", "लाभ और हानि")
-                                : tx("Bank cash flow", "बैंक नकदी प्रवाह")}{" "}
+                              {single(r.kind)
+                                ? measure(r.kind, tx)
+                                : r.kind === "ledger"
+                                  ? tx("Profit & loss", "लाभ और हानि")
+                                  : tx("Bank cash flow", "बैंक नकदी प्रवाह")}{" "}
                               ·{" "}
                               {new Date(r.created).toLocaleDateString("en-IN")}
                             </small>
                           </span>
                           <span>
-                            {inr(r.total[2])}
+                            {inr(r.total[single(r.kind) ? 0 : 2])}
                             <small>
-                              {r.kind === "ledger"
-                                ? tx("Profit", "लाभ")
-                                : tx("Net movement", "शुद्ध बदलाव")}
+                              {single(r.kind)
+                                ? measure(r.kind, tx)
+                                : r.kind === "ledger"
+                                  ? tx("Profit", "लाभ")
+                                  : tx("Net movement", "शुद्ध बदलाव")}
                             </small>
                           </span>
                           <ArrowRight />

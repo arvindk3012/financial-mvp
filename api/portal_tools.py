@@ -14,7 +14,7 @@ from typing import Literal
 from fastapi import Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field, EmailStr
 from api import identity
-from api.analysis import LIMIT, export_data, analyze
+from api.analysis import SINGLE, LIMIT, export_data, analyze
 from services.inr_report import paise
 
 MIME = {
@@ -76,14 +76,20 @@ def safe_cell(text):
 def render(row, fmt):
     if fmt in ("xlsx", "pdf"):
         return export_data(row, fmt)
+    name_single = SINGLE.get(row.kind)
+    idx = 0 if name_single else 2
     data = row.snapshot
     if fmt == "pptx":
         from services.export_service import ExportService
 
         names = (
-            ("Sales", "Cost", "Profit")
-            if row.kind == "ledger"
-            else ("Inflow", "Outflow", "Net")
+            [name_single]
+            if name_single
+            else (
+                ("Sales", "Cost", "Profit")
+                if row.kind == "ledger"
+                else ("Inflow", "Outflow", "Net")
+            )
         )
         summary = {
             "report": row.title,
@@ -96,7 +102,7 @@ def render(row, fmt):
             {
                 "summary": summary,
                 "insights": [
-                    f"{m} · Net INR {Decimal(v[2])/100:.2f}"
+                    f"{m} · {name_single or 'Net'} INR {Decimal(v[idx])/100:.2f}"
                     for m, v in sorted(data["months"].items())
                 ],
             },
@@ -109,15 +115,23 @@ def render(row, fmt):
             ensure_ascii=False,
         ).encode()
     labels = (
-        ["Sales", "Cost", "Profit"]
-        if row.kind == "ledger"
-        else ["Inflow", "Outflow", "Net"]
+        [name_single]
+        if name_single
+        else (
+            ["Sales", "Cost", "Profit"]
+            if row.kind == "ledger"
+            else ["Inflow", "Outflow", "Net"]
+        )
     )
-    records = [["Breakdown", "Label"] + [s + " (INR)" for s in labels] + ["Margin"]]
+    records = [
+        ["Breakdown", "Label"]
+        + [s + " (INR)" for s in labels]
+        + ([] if name_single else ["Margin"])
+    ]
     tables = [
         ("Summary", {"All": data["total"]}),
         ("Month", data["months"]),
-        ("Product" if row.kind == "ledger" else "Category", data["groups"]),
+        ("Product" if row.kind in ("ledger", "sales") else "Category", data["groups"]),
         *data.get("factors", {}).items(),
     ]
     for name, table in tables:
@@ -127,7 +141,7 @@ def render(row, fmt):
                     safe_cell(name),
                     safe_cell(key),
                     *[f"{Decimal(x)/100:.2f}" for x in amount[:3]],
-                    amount[3] or "",
+                    *([] if name_single else [amount[3] or ""]),
                 ]
             )
     if fmt == "csv":
@@ -240,15 +254,18 @@ def install(app, owner, owned_report, throttle, session):
         msg.set_content("Attached is your financial report: " + row.title)
         if data.chart:
             rows = sorted(row.snapshot["months"].items())[-12:]
-            peak = max([abs(values[2]) for _, values in rows] + [1])
+            idx = 0 if row.kind in SINGLE else 2
+            peak = max([abs(values[idx]) for _, values in rows] + [1])
             bars = "".join(
-                f"<p>{escape(month)} &nbsp; {Decimal(vals[2])/100:.2f} INR</p><div style='background:#087978;height:9px;width:{abs(vals[2])*100/peak:.1f}%'></div>"
+                f"<p>{escape(month)} &nbsp; {Decimal(vals[idx])/100:.2f} INR</p><div style='background:#087978;height:9px;width:{abs(vals[idx])*100/peak:.1f}%'></div>"
                 for month, vals in rows
             )
             msg.add_alternative(
                 "<h2>"
                 + escape(row.title)
-                + "</h2><p>Monthly net, bar length shows magnitude</p>"
+                + "</h2><p>Monthly "
+                + SINGLE.get(row.kind, "net")
+                + ", bar length shows magnitude</p>"
                 + bars,
                 subtype="html",
             )

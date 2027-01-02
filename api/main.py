@@ -361,7 +361,7 @@ def history(user=Depends(owner), db=Depends(db_session)):
 @app.post("/api/reports")
 def create_report(
     file: UploadFile = File(...),
-    kind: Literal["ledger", "bank"] = Form(...),
+    kind: Literal["ledger", "bank", "sales", "expense"] = Form(...),
     fields: str = Form(...),
     pattern: str = Form(...),
     source: str = Form(...),

@@ -73,6 +73,11 @@ def shift(month, n):
 
 
 def insights(row, month=None, balance=0):
+    if row.kind in ("sales", "expense"):
+        raise HTTPException(
+            422,
+            "Profit and net cash insights require a complete ledger or bank statement.",
+        )
     snap = row.snapshot
     bank = row.kind == "bank"
     months = snap["months"]
